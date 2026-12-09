@@ -83,8 +83,8 @@ class IgnoreTests(unittest.TestCase):
             "transcrimoi/__pycache__/gui.cpython-312.pyc",
         }
         allowed = {
-            ".gitignore", ".env.example", "README.md", "Plan.md", "pyproject.toml", "MANIFEST.in",
-            "LICENSE.txt", "LICENCE.txt", "requirements.txt", "CMakeLists.txt",
+            ".gitignore", ".gitattributes", ".env.example", "README.md", "CHANGELOG.md", "pyproject.toml", "MANIFEST.in",
+            "LICENSE", "NOTICE", "LICENSE.txt", "LICENCE.txt", "requirements.txt", "CMakeLists.txt",
             "backend.lock.json", "transcrimoi/gui.py", "transcrimoi/core.py", "scripts/prepare_backend.py",
             "tests/test_gui.py", "tests/paths.py", "tests/tools/check_repository.py",
             "tests/fixtures/corpus_manifest.json", "tests/experiments/ultra-f16.lock.json",

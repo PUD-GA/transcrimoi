@@ -1,0 +1,3 @@
+# Un correctif unifié contient des espaces de contexte sur les lignes vides.
+# Conserver son format exact, y compris sous Windows, sans faux positif de whitespace.
+scripts/patches/*.patch text eol=lf -whitespace

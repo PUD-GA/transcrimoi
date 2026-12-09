@@ -1,5 +1,24 @@
 # transcrimoi
 
+**Version 0.4.0 — préversion autonome, sous Apache 2.0.**
+[Notes de version](CHANGELOG.md) · [Documentation](docs/README.md) ·
+[Releases](https://github.com/PUD-GA/transcrimoi/releases)
+
+## Télécharger l’application
+
+[**Ouvrir la release 0.4.0**](https://github.com/PUD-GA/transcrimoi/releases/tag/v0.4.0)
+
+| Plateforme | Application autonome |
+|---|---|
+| Windows x86-64 | [Télécharger le ZIP](https://github.com/PUD-GA/transcrimoi/releases/download/v0.4.0/transcrimoi-preview-0.4.0-windows-x86_64.zip) |
+| macOS Apple Silicon | [Télécharger l’application](https://github.com/PUD-GA/transcrimoi/releases/download/v0.4.0/transcrimoi-preview-0.4.0-macos-arm64.app.zip) |
+| Linux x86-64 | [Télécharger l’archive](https://github.com/PUD-GA/transcrimoi/releases/download/v0.4.0/transcrimoi-preview-0.4.0-linux-x86_64.tar.gz) |
+
+Environ **1,1 à 1,2 Go**, modèles et dépendances inclus. Ne pas choisir « Source code ».
+Ces liens sont activés lorsque le build de release a terminé avec succès ; en attendant,
+consulter les [releases déjà publiées](https://github.com/PUD-GA/transcrimoi/releases).
+La préversion n’est pas signée pour distribution ni notariée sur macOS.
+
 ## Objectif
 
 transcrimoi est conçu pour réaliser la **transcription et la diarisation sur une machine
@@ -47,7 +66,8 @@ Ces préversions ne sont pas encore des installateurs signés. Le paquet macOS a
 prend pas en charge les Mac Intel et la compatibilité des processeurs x86 sans AVX2 reste
 à qualifier. Les paquets peuvent être générés depuis **GitHub Actions → Desktop CPU**
 avec l’option `release` (brouillon à publier après vérification), ou `package` pour
-conserver uniquement les artefacts Actions. Voir les
+conserver uniquement les artefacts Actions. Pousser un tag `v<version>` lance aussi
+ces builds et publie la préversion après validation des trois plateformes. Voir les
 [instructions détaillées et limites](docs/paquets-autonomes.md).
 
 ## Langues
@@ -82,11 +102,12 @@ qualifier concrètement les autres langues, accents et conditions d’enregistre
 - **Fluid Speech Pro Q8_0**, Silero et Nemotron exécutés avec parakeet.cpp/GGML.
 - Aucun Photon, Torch ou SDK Moondream dans les dépendances du produit.
 - Tests et pipeline natif Fluid sur silence validés en CI sous **Linux, Windows et macOS Apple Silicon** ; essais d’usage et machines propres restent à qualifier.
-- Préversions autonomes avec modèles via un build manuel ; installateurs signés et distribution finale restent à préparer.
+- Préversions autonomes avec modèles via un build manuel ou un tag de release ; installateurs signés et distribution finale restent à préparer.
 
-Les résultats et limites sont décrits dans la [validation de l’interface](docs/interface-minimale.md),
-le [contrat SRT](docs/contrat-srt.md) et le [plan](Plan.md).
-Un [essai séparé de Fluid Speech Pro Q8](docs/essai-fluid-speech-pro.md) confirme sa
+Le fonctionnement actuel est décrit dans le [guide de l’interface](docs/interface-minimale.md),
+le [contrat SRT](docs/contrat-srt.md) et l’[architecture](docs/architecture.md).
+Les [rapports historiques](docs/rapports/README.md) restent séparés de ces guides.
+Un [essai séparé de Fluid Speech Pro Q8](docs/rapports/essai-fluid-speech-pro.md) confirme sa
 compatibilité et une mémoire ASR réduite, sans gain de précision établi sur notre
 petit corpus français. Fluid Q8 est néanmoins retenu par choix utilisateur, pour son
 potentiel multilingue et sa mémoire réduite. Les gains multilingues annoncés en amont
@@ -100,9 +121,10 @@ scripts/                Préparation du runtime et packaging (pas les outils de 
 backend.lock.json       Runtime et trois modèles du produit, versions et SHA-256
 pyproject.toml          Dépendances et points d’entrée de l’application
 MANIFEST.in             Contenu de l’archive source, sans données locales
+CHANGELOG.md            Notes de version
 .github/workflows/      Validation automatisée Linux / Windows / macOS
-docs/                   Architecture, contrats et rapports de validation
-Plan.md                 Plan de construction
+docs/                   Guides actuels, architecture, contrats et publication
+  rapports/             Mesures et rapports historiques, pas des plans actifs
 
 tests/                  Tout ce qui relève des tests et expériences
   test_*.py             Tests automatisés du noyau et de la fenêtre
@@ -116,7 +138,7 @@ tests/                  Tout ce qui relève des tests et expériences
 models/                 Seulement les trois modèles du produit — LOCAL
 vendor/                 Code tiers récupéré par le préparateur — LOCAL
 build/                  Binaires et manifeste de compilation — LOCAL
-dist/                   Futurs paquets à distribuer — LOCAL
+dist/                   Paquets générés — LOCAL
 .venv*/                 Environnements de développement — LOCAL
 ```
 
@@ -152,11 +174,11 @@ L’interface n’ajoute que **PySide6-Essentials et Shiboken**, pas WebEngine.
 Pour comparer les formats, survolez le sélecteur ou les options de sa liste :
 une infobulle présente le même échange fictif dans le format correspondant,
 avec un délai d’apparition réduit à 150 ms.
-Le venv historique `.venv` contient les dépendances de l’essai Photon : ne pas le réutiliser
-pour fabriquer un paquet. Employer un environnement propre comme `.venv-gui`.
+Utiliser un environnement propre pour fabriquer un paquet, jamais un environnement
+expérimental contenant Photon/Torch. Le nom du dossier ne garantit pas son contenu.
 
 Le préparateur récupère le runtime et son sous-module figés, applique les correctifs
-GGML par Git (sans Bash), compile les deux exécutables utiles et télécharge environ
+GGML et de progression par Git (sans Bash), compile les deux exécutables utiles et télécharge environ
 **1,14 Go** de modèles. Taille et SHA-256 sont vérifiés après téléchargement, puis
 la vérification réussie est mémorisée localement. Aucun serveur d’inférence, GPU,
 conversion de modèle ou installation de Torch n’est nécessaire.
@@ -229,8 +251,8 @@ python -m transcrimoi export chemin/travail/result.json \
   --output chemin/entretien-elan.tsv --format elan
 ```
 
-La version 0.3.0 conserve les anciens résultats. Sa commande `export` peut lire les
-`result.json` de la version 0.2.0 ; relancer `transcribe` avec une nouvelle version
+La commande `export` conserve la lecture des `result.json` de la version 0.2.0 et des
+versions suivantes compatibles avec le schéma interne ; relancer `transcribe` avec une nouvelle version
 demande en revanche un nouveau dossier de travail.
 
 ### Marqueurs non reconnus
@@ -289,6 +311,10 @@ Activer plutôt `release` pour créer également une **Release en brouillon de p
 avec les archives finales directement téléchargeables ; cette option implique `package`
 et les tests natifs. Après réussite des trois OS, vérifier le brouillon dans **Releases**,
 puis le publier manuellement lorsque la diffusion est autorisée.
+Pour une publication demandée explicitement, pousser le tag `v<version>` : le workflow
+construit les trois paquets puis rend la préversion publique uniquement après leur
+validation. Le tag doit correspondre à la version du code et au commit testé ; une
+release existante n’est jamais écrasée.
 Les archives sont un `.app.zip` macOS, un ZIP Windows compressé ou un `.tar.gz` Linux,
 avec taille, SHA-256 et rapport de diagnostic ; leur poids est de l’ordre du Go.
 Les artefacts Actions restent sept jours ; les pièces jointes de Release n’ont pas cette
@@ -297,8 +323,11 @@ d’extraire l’enveloppe ZIP GitHub avant l’archive finale.
 
 Ce sont des paquets de validation non signés pour distribution, pas des installateurs
 finaux. Consulter les [instructions, limites et notices](docs/paquets-autonomes.md).
-La signature/notarisation, l’audit des licences et les essais sur machines propres
-restent nécessaires avant distribution publique.
+Le code original du projet est sous Apache 2.0 ; l’audit de redistribution des
+composants tiers reste à terminer avant publication.
+La signature/notarisation et les essais sur machines propres restent des limites annoncées
+de la préversion, à lever pour une distribution qualifiée. Voir la
+[procédure de release et les vérifications restantes](docs/release.md).
 
 ## Tests et préparation de GitHub
 
@@ -326,7 +355,17 @@ a réussi sur les trois ; son silence synthétique ne remplace pas un essai d’
 - La vidéo de 1 h 22 a été traitée, sans qualification humaine globale de la qualité.
 - La VAD native charge encore l’audio complet en mémoire.
 - Vérifier les décalages audio/vidéo, chevauchements, bruits et fichiers sans parole.
-- Qualifier les préversions autonomes, fabriquer les installateurs signés, compléter les notices et choisir la licence du projet.
+- Qualifier les préversions autonomes, fabriquer les installateurs signés et compléter les notices des composants tiers.
+
+## Licence
+
+Le code et la documentation originaux de transcrimoi sont distribués sous
+**Apache License 2.0** (`Apache-2.0`). Voir [LICENSE](LICENSE) et [NOTICE](NOTICE).
+Ces fichiers sont inclus dans les distributions Python et les paquets autonomes.
+
+Les modèles, le moteur natif, Qt, FFmpeg et les autres composants tiers conservent
+leurs propres licences ; Apache 2.0 ne les remplace pas et ne dispense pas de leurs
+obligations de redistribution.
 
 Aucune dépendance à SonalPi2 ou noScribe. Respecter les licences du runtime, des modèles,
 de Qt et de FFmpeg : [composants tiers](docs/composants-tiers.md).

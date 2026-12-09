@@ -46,6 +46,7 @@ def check_desktop(directory: Path) -> None:
             raise ValueError("Le test de silence ne doit pas produire de parole")
         report.update(status="completed", cues=0, omitted_token_count=result["omitted_token_count"],
                       native_commit=backend.provenance["build"]["native_commit"],
+                      progress_protocol=backend.provenance["build"].get("progress_protocol"),
                       asr_model=backend.provenance["lock"]["models"]["asr"])
     except BaseException as error:
         report.update(status="failed", error=str(error))

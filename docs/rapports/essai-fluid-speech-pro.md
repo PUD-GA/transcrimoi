@@ -6,7 +6,7 @@
 > avant attribution et segmentation, avec une trace dans le JSON et un avertissement.
 > Les résultats ci-dessous précèdent ce filtrage et restent inchangés. Fluid se trouve
 > maintenant dans `models/`, Ultra dans `tests/models/`. Voir la
-> [mise à jour depuis Ultra](../README.md#mise-à-jour-depuis-ultra).
+> [mise à jour depuis Ultra](../../README.md#mise-à-jour-depuis-ultra).
 
 ## Recommandation initiale après ce premier essai
 
@@ -23,7 +23,7 @@ exécuté ici. Aucune modification du backend par défaut ni des anciens résult
 ## Modèles et protocole
 
 Configuration reproductible :
-[`tests/experiments/fluid-q8.lock.json`](../tests/experiments/fluid-q8.lock.json).
+[`tests/experiments/fluid-q8.lock.json`](../../tests/experiments/fluid-q8.lock.json).
 
 - Ultra F16 : `moondream/parakeet-ultra`, GGUF de 1 441 900 448 octets.
 - Fluid Q8_0 : `FluidVoice-Labs/fluid-speech-pro-gguf`, GGUF de 940 663 968 octets,
@@ -118,7 +118,7 @@ ont été extraites une seule fois puis utilisées par les deux modèles.
 
 Les médias, poids, textes et résultats détaillés restent locaux, ignorés par Git.
 Le script partageable est `tests/tools/compare_fluid.py` ; les commandes et limites
-sont dans le [guide des tests](../tests/README.md#expérience-ultra-f16--fluid-speech-pro-q8).
+sont dans le [guide des tests](../../tests/README.md#expérience-ultra-f16--fluid-speech-pro-q8).
 Huit nouveaux tests sans vrais modèles couvrent l’outil ; la suite complète atteint
 116 tests réussis sur Linux/WSL avec les corpus locaux.
 
@@ -150,4 +150,4 @@ La fiche annonce le même commit parakeet.cpp que le nôtre ; le chargement et l
 horodatée ont été vérifiés concrètement ici.
 
 Licence annoncée : CC-BY-4.0 ; attribution demandée « Fluid Speech Pro by FluidVoice ».
-Voir l’[inventaire des composants tiers](composants-tiers.md).
+Voir l’[inventaire des composants tiers](../composants-tiers.md).

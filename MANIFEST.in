@@ -1,5 +1,5 @@
 # Sources utiles pour reconstruire et valider ; aucun média, modèle ou résultat local.
-include .gitignore README.md Plan.md backend.lock.json
+include .gitignore .gitattributes README.md CHANGELOG.md LICENSE NOTICE backend.lock.json
 recursive-include docs *.md
 recursive-include .github/workflows *.yml
 recursive-include scripts *.py *.spec *.patch

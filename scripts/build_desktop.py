@@ -65,7 +65,9 @@ def stage_runtime(root: Path, stage: Path, ffmpeg: Path) -> None:
 def collect_notices(root: Path, stage: Path, ffmpeg: Path) -> None:
     notices = stage / "notices"
     notices.mkdir()
-    for source, name in ((root / "docs/paquets-autonomes.md", "LISEZ-MOI.md"),
+    for source, name in ((root / "LICENSE", "transcrimoi-LICENSE"),
+                         (root / "NOTICE", "transcrimoi-NOTICE"),
+                         (root / "docs/paquets-autonomes.md", "LISEZ-MOI.md"),
                          (root / "docs/composants-tiers.md", "composants-tiers.md"),
                          (root / "docs/formats-export.md", "FORMATS.md"),
                          (root / "vendor/parakeet.cpp/LICENSE", "parakeet.cpp-LICENSE"),

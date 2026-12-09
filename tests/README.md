@@ -131,7 +131,7 @@ Chaque dossier doit être **nouveau**. Sans source : trois secondes de silence, 
 zéro bloc attendu. Avec une source parlée : au moins un bloc attendu. Le test produit
 un SRT, des captures et un rapport JSON. `--preview-only` capture la fenêtre sans modèle.
 Sous Windows, utiliser le plugin Qt natif pour contrôler le rendu des polices.
-Voir les [résultats de l’interface](../docs/interface-minimale.md).
+Voir les [résultats de l’interface](../docs/rapports/validation-interface.md).
 
 ## Expérience historique v3 / Ultra
 
@@ -150,7 +150,7 @@ natif ; ce ne sont pas des benchmarks isolés ni une mesure de qualité humaine.
 
 Les anciens rapports et extraits restent sous `tests/runs/wamatipsia/`. Le WAV source
 est dans `tests/sources/wamatipsia/WamaTipsIA.wav`, avec l’empreinte d’origine conservée.
-Voir le [rapport Ultra](../docs/essai-ultra-gguf.md) et le [diagnostic Murmure](../docs/diagnostic-murmure.md).
+Voir le [rapport Ultra](../docs/rapports/essai-ultra-gguf.md) et le [diagnostic Murmure](../docs/rapports/diagnostic-murmure.md).
 
 ## Expérience Ultra F16 / Fluid Speech Pro Q8
 
@@ -159,7 +159,7 @@ SHA-256 des modèles, inventaire du corpus et coupes WamaTipsIA).
 Depuis l’adoption de Fluid, Ultra est conservé dans `tests/models/` ; Fluid est partagé
 avec le produit dans `models/` lorsqu’il est présent, sinon téléchargé dans `tests/models/`.
 L’expérience ne change pas le backend du produit, les anciens checkpoints ou les anciens SRT.
-Le [compte rendu du premier essai](../docs/essai-fluid-speech-pro.md) conserve ses résultats
+Le [compte rendu du premier essai](../docs/rapports/essai-fluid-speech-pro.md) conserve ses résultats
 historiques et distingue la recommandation initiale de la décision utilisateur ultérieure.
 
 ```bash
@@ -190,8 +190,8 @@ antérieur à ce filtrage. Les JSON natifs restent intacts.
 
 ## Photon : archive expérimentale, pas dépendance produit
 
-Le test Photon CPU est documenté dans [son compte rendu](../docs/essai-photon-cpu.md).
-Le venv historique `.venv` et les caches SDK existants ne sont ni supprimés ni distribués.
+Le test Photon CPU est documenté dans [son compte rendu](../docs/rapports/essai-photon-cpu.md).
+Les anciens environnements expérimentaux et caches SDK locaux ne sont ni supprimés ni distribués.
 Les fichiers de téléchargement expérimentaux locaux sont dans `tests/models/photon-ultra-f16/` ;
 le fichier `.part` qu’ils contiennent n’est pas un modèle complet exploitable.
 
@@ -200,39 +200,12 @@ installer Torch CPU puis `moondream==2.6.1` uniquement dans cet environnement. N
 figer ses dépendances dans celles de l’application. L’extrait de référence est conservé
 sous `tests/runs/wamatipsia/diagnostic-murmure/first-cut-exact.wav`.
 
-## Migration de l’arborescence
+## Structure et archives
 
-Ancien emplacement → nouvel emplacement :
-
-- `CorpusSynth/` → `tests/sources/synth/` ;
-- `CorpusReel/` → `tests/sources/reel/` ;
-- `runs/WamaTipsIA/WamaTipsIA.wav` → `tests/sources/wamatipsia/WamaTipsIA.wav` ;
-- `runs/` → `tests/runs/` (sous-dossiers `synth`, `reel`, `wamatipsia`) ;
-- `scripts/{check_corpus,run_corpus,compare_ultra,smoke_gui}.py` → `tests/tools/` ;
-- `experiments/` → `tests/experiments/` ;
-- ancien modèle v3 et téléchargement Photon de `models/` → `tests/models/`.
-
-Les fichiers source et résultats ont été déplacés sans changer leur contenu ; leurs
-SHA-256 ont été contrôlés. Les anciens journaux, JSON de provenance et scripts ponctuels
-archivés conservent leurs chemins historiques. **Ne pas les réécrire pour simuler une
-reprise compatible** : un média déplacé a une nouvelle provenance. Pour un nouvel essai,
-utiliser un nouveau dossier de sortie/travail. Les outils partageables ont, eux, été adaptés.
-
-### Vérifications après rangement
-
-- 93 tests réussis sous Linux/WSL avec les corpus locaux.
-- 93 tests réussis depuis l’archive source sans corpus (2 ignorés explicitement).
-- 93 tests réussis sous Windows depuis une copie sans données privées (3 ignorés).
-- Trois CTest natifs ciblés réussis sous Linux.
-- Contrôle du corpus : quatre paires et empreintes d’origine conservées.
-- Essai réel Ultra du cas `4Etudiants`, test de silence via la fenêtre et comparaison
-  v3/Ultra du premier extrait WamaTipsIA rejoués depuis les nouveaux emplacements.
-- Roue et archive source Python construites et inspectées : ni médias, ni transcriptions,
-  ni poids de modèles, ni journaux privés embarqués.
-
-Les logs de ce contrôle sont sous `tests/runs/layout-*`, donc ignorés par Git.
-Les 310 fichiers de corpus/résultats et les quatre fichiers de modèles expérimentaux
-ont été contrôlés avant/après déplacement. Aucun fichier n’a été supprimé.
+Les chemins actuels sont ceux présentés en tête de ce guide. La migration initiale
+et ses contrôles sont conservés dans le [rapport de rangement](../docs/rapports/rangement-depot.md).
+Ne pas réécrire les anciennes provenances pour simuler une reprise compatible :
+un média déplacé ou une version de moteur différente demande une nouvelle tâche.
 
 Le workflow CI est dans `.github/workflows/desktop.yml`. Il utilise seulement des données
 synthétiques créées à l’exécution, sauf déclenchement explicite des essais natifs avec modèles.

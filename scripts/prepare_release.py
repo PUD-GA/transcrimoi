@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Vérifier les trois paquets autonomes avant création d'une Release en brouillon."""
+"""Vérifier les trois paquets autonomes avant création d'une Release."""
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +42,8 @@ def validate_assets(directory: Path) -> list[Path]:
             raise ValueError(f"Taille ou empreinte incorrecte : {archive.name}")
         diagnostic = read_json(report)
         if (not isinstance(diagnostic, dict)
-                or diagnostic.get("status") != "completed" or diagnostic.get("frozen") is not True):
+                or diagnostic.get("status") != "completed" or diagnostic.get("frozen") is not True
+                or diagnostic.get("application") != __version__ or diagnostic.get("progress_protocol") != 1):
             raise ValueError(f"Diagnostic du paquet non validé : {report.name}")
         archives.append(archive)
     if {path.name for path in directory.iterdir()} != expected:
@@ -49,14 +51,46 @@ def validate_assets(directory: Path) -> list[Path]:
     return archives
 
 
+def version_changes(path: Path | None = None) -> str:
+    """Utiliser les notes de la version construite, pas celles d’une ancienne release."""
+    text = (path if path is not None else ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    sections = re.split(r"^## ([^\s]+)[^\n]*\n", text, flags=re.MULTILINE)
+    matches = [sections[index + 1].strip() for index in range(1, len(sections), 2)
+               if sections[index] == __version__]
+    if len(matches) != 1 or not matches[0]:
+        raise ValueError(f"Notes de version absentes ou ambiguës dans CHANGELOG.md : {__version__}")
+    # Les liens relatifs au dépôt ne fonctionnent pas depuis la page Releases.
+    return re.sub(r"\]\((?!https?://|#)([^)]+)\)",
+                  lambda match: f"](https://github.com/PUD-GA/transcrimoi/blob/v{__version__}/{match[1]})",
+                  matches[0])
+
+
+def download_table() -> str:
+    labels = {"windows-x86_64": "Windows x86-64", "macos-arm64": "macOS Apple Silicon", "linux-x86_64": "Linux x86-64"}
+    base = f"https://github.com/PUD-GA/transcrimoi/releases/download/v{__version__}"
+    lines = ["| Plateforme | Application autonome |", "|---|---|"]
+    for platform, suffix in PLATFORMS.items():
+        filename = f"transcrimoi-preview-{__version__}-{platform}{suffix}"
+        lines.append(f"| {labels[platform]} | [Télécharger `{suffix}`]({base}/{filename}) |")
+    return "\n".join(lines)
+
+
 def release_notes() -> str:
     return f"""# transcrimoi {__version__} — préversion autonome
 
 Paquets de validation avec modèles inclus, non signés pour distribution et non notariés
-sur macOS. Ce ne sont pas des installateurs qualifiés. L'audit des licences et les
-essais sur machines propres restent à terminer. Vérifier ces points avant publication.
+sur macOS. Le code original de transcrimoi est sous Apache 2.0 ; les composants tiers
+conservent leurs licences. Ce ne sont pas des installateurs qualifiés. L'audit des licences et les
+essais sur machines propres restent à terminer ; ces paquets sont proposés pour des essais,
+pas comme une distribution stable qualifiée.
+
+## Changements et limites de cette version
+
+{version_changes()}
 
 ## Télécharger et ouvrir
+
+{download_table()}
 
 Choisir l'archive de votre plateforme dans les pièces jointes (Assets), **pas** les
 archives « Source code » ni les artefacts de rapports Actions. Une seule extraction :
@@ -83,9 +117,10 @@ def main() -> None:
     args = parser.parse_args()
     try:
         archives = validate_assets(args.directory)
+        notes = release_notes()
+        args.notes.write_text(notes, encoding="utf-8")
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    args.notes.write_text(release_notes(), encoding="utf-8")
     print(f"{len(archives)} archives vérifiées ; notes : {args.notes}")
 
 

@@ -2,7 +2,7 @@
 
 > Décision intermédiaire : Ultra F16 GGUF a été adopté comme modèle par défaut du
 > produit, **sans Photon ni Torch**. L’environnement Photon reste expérimental,
-> distinct de l’environnement de l’[interface Qt](interface-minimale.md).
+> distinct de l’environnement de l’[interface Qt](validation-interface.md).
 
 ## Installation et périmètre
 

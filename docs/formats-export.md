@@ -1,4 +1,6 @@
-# Formats de sortie — version 0.3.0
+# Formats de sortie
+
+Les neuf conventions introduites en 0.3.0 sont conservées en 0.4.0.
 
 Les neuf choix reprennent les **conventions de restitution** proposées par le projet
 local Tadddam (`FRONTEND/SITE/V2/transcription.php`, aide des formats et script

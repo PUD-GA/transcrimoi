@@ -1,222 +1,77 @@
-# Interface minimale — CPU, sans Photon
+# Interface de bureau
 
-> **Version actuelle :** Fluid Speech Pro Q8_0 remplace Ultra par choix utilisateur.
-> Les tokens exactement égaux à `<unk>` sont omis avant attribution/segmentation,
-> tracés dans `result.json` et signalés à la fin, sans toucher aux sorties natives.
-> Les résultats Linux/Windows du tableau historique ci-dessous concernent Ultra ;
-> ils ne constituent pas une validation de Fluid sur Windows ou macOS.
+Une seule fenêtre Qt permet de traiter un média à la fois, sans éditeur ni lecteur
+intégré. Le traitement se fait sur CPU avec Fluid Speech Pro Q8_0, Silero et Nemotron.
+Les [instructions d’installation](../README.md#installation-actuelle) concernent les
+paquets autonomes ; Python, Qt, FFmpeg et les modèles y sont embarqués.
 
-> Les résultats ci-dessous précèdent le rangement des tests. Les chemins de consultation
-> ont été actualisés ; les journaux et résultats historiques n’ont pas été réécrits.
-> Voir l’[organisation actuelle et les commandes de test](../tests/README.md).
+## Parcours utilisateur
 
-## Formats ajoutés en 0.3.0
+1. Choisir ou déposer un fichier audio ou vidéo local.
+2. Choisir l’un des [neuf formats de sortie](formats-export.md). Le SRT SonalPi2 est
+   proposé par défaut ; survoler une option affiche un exemple de restitution.
+3. Vérifier la destination proposée, puis cliquer **Transcrire**.
+4. Suivre l’étape en cours, les jauges et le temps écoulé.
+5. Ouvrir le dossier du résultat et importer le document dans l’outil choisi.
 
-Un sélecteur propose les [neuf restitutions inspirées de Tadddam](formats-export.md),
-avec adaptation de l’extension et du dialogue d’enregistrement. SRT SonalPi2 reste le
-défaut. Le format ne change pas l’identité des phases natives ; un nouveau lancement
-avec un autre format réutilise les phases compatibles. La CLI peut aussi réexporter
-`result.json` sans aucune inférence. Un essai réel des neuf sorties a été effectué sous
-Linux/WSL ; les imports des formats tabulés dans leurs logiciels cibles restent à qualifier.
+Un document existant n’est jamais écrasé par la fenêtre. La destination proposée
+utilise un autre nom si nécessaire, et le noyau protège aussi contre une création
+concurrente du fichier. Les champs sont désactivés pendant le traitement.
 
-## Périmètre livré
+L’interface ne propose pas de choix de modèle, de langue ou de nombre de locuteurs.
+Les formats sans étiquette de locuteur changent la restitution, pas le pipeline.
+Les locuteurs sont des identifiants propres à chaque transcription, pas des personnes
+reconnues entre plusieurs enregistrements.
 
-Une seule fenêtre Qt (`transcrimoi/gui.py`) :
+## Progression, annulation et erreurs
 
-- choix ou dépôt d’un seul média audio/vidéo ;
-- choix du format de sortie, destination adaptée proposée à côté du média et nom libre si le document existe ;
-- bouton Transcrire, étape en cours, petite barre indiquant les étapes terminées sur sept et temps écoulé ;
-- jauge détaillée pendant la transcription (encodage et segments transcrits) et la distinction des locuteurs (durée analysée) ;
-- Annuler, puis reprise des phases compatibles en relançant le même média ;
-- accès au dossier du résultat, aux journaux et aux détails d’une erreur ;
-- message explicite si aucune parole n’a été détectée.
+- La barre globale compte les étapes terminées sur sept, y compris les étapes réutilisées.
+- Pendant la transcription, le texte distingue les segments encodés des segments
+  décodés. La petite jauge ne compte que les segments effectivement transcrits.
+- Pendant la distinction des locuteurs, la jauge représente la durée audio analysée.
+- Le chargement des modèles et la VAD initiale restent animés sans pourcentage.
+- Ces mesures n’estiment pas précisément le temps restant. Les anciens moteurs
+  restent utilisables avec la seule progression globale.
 
-Aucun éditeur, lecteur, sélecteur de langue, de nombre de locuteurs ou de modèle.
-La fenêtre n’expose aucune option d’écrasement. Le noyau protège aussi la publication
-contre la création concurrente d’un document par une autre application.
-Pendant le traitement, les champs sont désactivés. La fermeture demande confirmation,
-annule les processus puis attend leur arrêt sans bloquer la boucle graphique.
+**Annuler** arrête le moteur et ses processus enfants. Les étapes déjà validées sont
+conservées ; une phase native interrompue repart du début au prochain lancement.
+Fermer pendant un traitement demande confirmation, puis attend l’arrêt sans bloquer
+l’interface. Une erreur laisse accessibles les journaux et les détails complets.
 
-La fenêtre lance le contrôleur existant dans un thread Qt. FFmpeg, l’ASR et la
-diarisation restent des processus natifs séparés ; le noyau n’importe pas Qt.
-Les événements remontent par signaux, sans accès aux widgets depuis le thread de travail.
-La barre avance aux changements et fins d’étapes, y compris les étapes réutilisées ;
-elle ne représente pas une estimation du temps restant. En cas d’annulation ou d’erreur,
-elle conserve l’avancée atteinte et repart de zéro au lancement suivant.
-Les moteurs recompilés transmettent aussi des mesures structurées pendant les deux
-étapes longues. La jauge détaillée compte les segments décodés ou les secondes audio
-analysées ; le texte distingue l’encodage préalable. Les anciens moteurs fonctionnent
-sans ces mesures, avec la seule progression globale. Voir le
-[protocole natif et ses limites](progression-traitement.md).
-Les binaires sont vérifiés par SHA-256 avant chaque tâche. Pour les modèles, une
-vérification SHA-256 réussie est mémorisée à côté du fichier : les tâches suivantes
-contrôlent sa présence, sa taille, ses dates et son identité sans relire son contenu.
-Un changement ou un cache absent/invalide déclenche une nouvelle vérification complète.
-Après téléchargement, le contenu est toujours vérifié avant publication et mise en cache.
-`python -m transcrimoi verify-backend` force la relecture complète des modèles.
-Ce cache local est une optimisation, pas une protection contre une altération hostile ;
-s'il ne peut pas être écrit, l'application revérifie intégralement les modèles.
-Voir les [règles de vérification](../README.md#vérification-des-modèles).
+Le message final distingue l’absence de parole, l’absence de texte exportable et les
+tokens `<unk>` omis. Les sorties natives et les informations d’omission restent dans
+le dossier de travail. Aucun texte n’est inventé pour remplacer ces marqueurs.
 
-## Modèle et environnement
+Voir le [protocole de progression](progression-traitement.md) et le
+[contrat d’export SRT](contrat-srt.md).
 
-`backend.lock.json` référence désormais **Fluid Speech Pro GGUF Q8_0**, depuis le dépôt
-officiel FluidVoice-Labs figé et vérifié par SHA-256. Silero, Nemotron et les règles
-actuelles d’attribution/segmentation restent utilisés, avec filtrage ciblé de `<unk>`
-avant attribution. Aucun padding supplémentaire. Voir le [compte rendu Fluid](essai-fluid-speech-pro.md).
-Les anciens SRT et checkpoints ne sont pas réécrits ; la version et la politique de
-filtrage changent l’identité de reprise.
+## Données locales et reprise
 
-Les expériences conservent leurs témoins v3 et Ultra dans `tests/models/`, indépendants
-du modèle par défaut. Seuls Fluid, Silero et Nemotron sont nécessaires au produit.
-
-L’interface dépend uniquement de **PySide6-Essentials et Shiboken6**, sans WebEngine.
-L’environnement Linux propre `.venv-gui` contient ces deux paquets et transcrimoi,
-sans Torch, Moondream ni Kestrel. Ne pas distribuer le venv Photon expérimental.
-Les versions utilisées ici sont Qt/PySide6-Essentials 6.12.0, Python 3.12.3 sous
-Linux/WSL et Python 3.13.5 sous Windows.
-
-## Préparation et lancement
-
-C’est encore un **prototype développeur**, pas un installateur autonome. Il faut
-Python ≥ 3.11, Git, CMake, un compilateur C++ et FFmpeg. Sous Windows, les outils
-C++ de Visual Studio conviennent ; sous macOS, les outils Xcode sont à installer.
-
-Utiliser **une copie de travail par OS** : un cache CMake ou un manifeste de binaires
-Windows n’est pas réutilisable sous Linux/WSL, ni inversement. Les chemins des binaires
-sont maintenant relatifs à la racine du runtime dans `build/backend.json`.
-
-Linux/macOS, depuis la racine du projet :
-
-```bash
-python3 -m venv .venv-gui
-.venv-gui/bin/python -m pip install -e '.[gui]'
-.venv-gui/bin/python scripts/prepare_backend.py --download-models --jobs 4
-.venv-gui/bin/python -m transcrimoi.gui
-```
-
-Windows, PowerShell, depuis une copie du projet sur un disque Windows :
-
-```powershell
-python -m venv .venv-gui
-.venv-gui\Scripts\python.exe -m pip install -e ".[gui]"
-.venv-gui\Scripts\python.exe scripts/prepare_backend.py --download-models --jobs 4
-.venv-gui\Scripts\pythonw.exe -m transcrimoi.gui
-```
-
-FFmpeg doit être dans le PATH. La fenêtre accepte aussi `bin/ffmpeg[.exe]` dans le
-runtime. L’entrée installée `transcrimoi-gui` lance la fenêtre sans console sous Windows.
-`--project-root` permet de désigner un runtime préparé ailleurs.
-
-Sur la machine de développement actuelle, `tests/runs/transcrimoi-Windows.lnk` relance
-le prototype Windows sans console. Le moteur compilé et son environnement Qt se
-trouvent dans `%TEMP%/transcrimoi-native-windows` et `%TEMP%/transcrimoi-gui-tests`.
-Ce raccourci de test n’est pas un installateur et cesse de fonctionner si ces dossiers
-sont nettoyés. Une fenêtre native Windows a été laissée ouverte pour l’essai manuel.
-
-La préparation applique les correctifs GGML figés par `git apply`, de façon idempotente,
-avant CMake. Son application Bash automatique est désactivée : Windows peut sinon
-sélectionner par erreur le Bash de WSL, qui ne comprend pas ses chemins `C:/…`.
-Les générateurs CMake à configuration unique et les sorties Release multi-configuration
-sont pris en charge.
-
-Les checkpoints et journaux sont conservés sous le dossier de données **local** Qt de
-l’application (`AppLocalDataLocation/work`). L’identité dépend du contenu du média,
-du moteur, des modèles et des paramètres, pas du nom ou du format de sortie. Les phases interrompues
-repartent du début ; celles qui sont achevées et compatibles sont réutilisées.
+Les checkpoints et journaux sont conservés dans le dossier de données local Qt de
+l’application (`AppLocalDataLocation/work`), accessible depuis **Ouvrir les journaux**.
 Ce dossier peut devenir volumineux et n’est pas nettoyé automatiquement.
 
-## Tests effectués
+L’identité d’une tâche dépend du contenu et du chemin du média, de la version de
+l’application, du moteur, des modèles et des paramètres, pas du format ni du nom
+de sortie. Un changement de format seul réutilise donc les phases compatibles ;
+une mise à jour du moteur ou de l’application peut demander un nouveau calcul.
+Les anciens résultats et les corrections faites dans un autre logiciel ne sont pas
+réécrits ni synchronisés automatiquement.
 
-| Vérification | Linux/WSL x86-64 | Windows 11 x86-64 | macOS |
-|---|---|---|---|
-| Suite Python + fenêtre | 84 tests, succès | 84 tests, succès, 3 ignorés | Non exécutée ici |
-| Compilation native figée | Succès, GCC | Succès, MSVC 2022 Release | Non exécutée ici |
-| CTest natifs ciblés | 3/3 succès | 3/3 succès | Non exécutés ici |
-| Fenêtre → vrai Ultra → SRT, silence 3 s | Zéro bloc, message explicite | Zéro bloc, message explicite | Non exécutée ici |
-| Fenêtre → vrai Ultra → SRT, parole 30 s | 8 blocs, aucun mot sans locuteur | 8 blocs, aucun mot sans locuteur | Non exécutée ici |
+Les caches de vérification des modèles d’un paquet autonome sont stockés dans le
+cache utilisateur, jamais dans le bundle. Les binaires restent contrôlés par SHA-256
+avant chaque tâche. Voir les [règles de vérification](../README.md#vérification-des-modèles).
 
-Les trois tests ignorés dans la dernière copie Windows sont les deux tests du corpus
-privé (non copié dans ce workspace) et le test de groupe de processus POSIX. Un passage
-Windows précédent avait aussi vérifié le corpus privé depuis le partage WSL.
+## Développement et validation
 
-La suite de fenêtre utilise de vrais threads/processus et FFmpeg, mais un **double
-d’inférence explicitement nommé**. Elle couvre succès, silence, Unicode, destination
-personnalisée, protection contre l’écrasement, annulation/reprise, erreur du moteur,
-erreur longue, fermeture en cours de tâche et dépôt d’un fichier unique. Les tests
-du backend contrôlent aussi l’adoption d’Ultra et l’application idempotente des correctifs.
+La fenêtre lance `Job` dans un thread Qt et reçoit ses événements par signaux.
+FFmpeg et les moteurs natifs restent des processus séparés ; le noyau n’importe pas Qt.
+L’[architecture](architecture.md) décrit les responsabilités des modules.
 
-Les essais bout-en-bout utilisent, eux, les **vrais modèles**. L’extrait parlé correspond
-aux 30 premières secondes de `tests/sources/synth/audio/1Coordinatrice.mp3`.
-Le SRT Linux et le SRT Windows ont la même empreinte sur cet extrait :
+Les commandes développeur sont dans le [README](../README.md#développement-depuis-les-sources)
+et le [guide des tests](../tests/README.md). Les diagnostics embarqués et leurs limites
+sont décrits avec les [paquets autonomes](paquets-autonomes.md).
 
-```text
-dc92c0d9f3111fcf23a71c3dd28ec4f99676ada95a25c2bbcc8fa06560d5d79f
-```
-
-Ce résultat court ne démontre ni une parité générale des OS, ni la qualité globale de
-l’ASR/diarisation. Les durées sont celles d’une station de développement puissante,
-pas un benchmark ni une promesse de vitesse sur ordinateur modeste.
-
-Artefacts locaux (exclus du suivi de code) :
-
-- `tests/runs/gui-linux-tests-final.log`, `tests/runs/gui-windows-tests-final.log` ;
-- `tests/runs/gui-native-speech-final/` et `tests/runs/gui-native-silence-final/` : Linux ;
-- `tests/runs/gui-native-windows-speech/` et `tests/runs/gui-native-windows-silence-v2/` : Windows ;
-- chaque dossier d’essai contient rapport JSON, captures et SRT.
-
-Un premier essai Windows avait échoué parce que son cache était placé sur le partage
-UNC WSL, dont le verrouillage `msvcrt` n’était pas disponible. Les essais suivants ont
-utilisé un cache sur le disque Windows, comme le fait la fenêtre par défaut. Les chemins
-réseau et systèmes de fichiers sans liens physiques/verrouillage restent à qualifier.
-Les captures Windows sont faites avec le plugin natif : le plugin `offscreen` pouvait
-produire des carrés à la place des caractères, sans que le rendu du bureau soit défectueux.
-
-## Rejouer et tester les trois OS
-
-```bash
-python -m unittest discover -s tests -v
-python tests/tools/smoke_gui.py --output-dir tests/runs/gui-silence-nouveau
-python tests/tools/smoke_gui.py --source chemin/entretien.wav --output-dir tests/runs/gui-parole-nouveau
-```
-
-Chaque dossier de sortie doit être nouveau. Sans `--source`, le test génère trois secondes
-de silence. Avec un média parlé, il exige au moins un bloc. `--preview-only` capture la
-fenêtre sans modèle. Sous Linux sans affichage, utiliser `QT_QPA_PLATFORM=offscreen`.
-Pour la suite de fenêtre, Qt et FFmpeg sont requis ; les tests privés du corpus sont
-explicitement ignorés lorsqu’il est absent.
-
-`.github/workflows/desktop.yml` prévoit une matrice Ubuntu, Windows et macOS :
-
-1. installation de Qt/FFmpeg et tests du noyau/de la fenêtre sans modèles ;
-2. capture de la fenêtre ;
-3. sur déclenchement manuel avec `native=true`, compilation du moteur, téléchargement
-   des modèles vérifiés et essai bout-en-bout du silence avec le modèle réel du produit.
-
-Ce workflow est fourni mais **n’a pas été exécuté ici sur GitHub**. Il ne remplace pas
-un essai d’usage sur un Mac. L’architecture réelle est enregistrée dans chaque rapport ;
-Apple Silicon et Mac Intel ne doivent pas être présumés qualifiés tous les deux.
-
-## Validation native Fluid et préversions
-
-Après les essais historiques ci-dessus, la
-[CI native Fluid](https://github.com/PUD-GA/transcrimoi/actions/runs/43644971974) a réussi
-sous Ubuntu, Windows et macOS Apple Silicon : compilation, tests CTest ciblés et
-fenêtre → Fluid réel → SRT vide sur silence. Ce n’est pas un essai d’usage complet sur Mac.
-
-Le workflow peut désormais fabriquer des préversions PyInstaller avec modèles inclus,
-et exécute leur diagnostic gelé avant archivage. Les caches des modèles vont dans le
-cache utilisateur, pas dans le bundle. Voir les [paquets autonomes](paquets-autonomes.md).
-Signature, notarisation, notices complètes et qualification sur machines propres restent ouvertes.
-
-## Restant avant distribution
-
-- validation macOS, essais manuels sur les trois OS et sur ordinateurs modestes ;
-- essai d’un entretien long depuis la fenêtre, annulation réelle et import SonalPi2 ;
-- qualification des processeurs : le build x86 actuel utilise notamment AVX2 ;
-- paquet autonome propre à chaque OS, Python/Qt/FFmpeg et bibliothèques natives inclus ;
-- contrôle des licences/notices, signature Windows, signature/notarisation macOS ;
-- tests sur machines propres sans Python ni outils de compilation.
-
-L’interface portable est livrée ; les installateurs et la validation complète des trois
-plateformes ne sont pas présentés comme terminés.
+Les anciens essais Ultra, les chemins temporaires et les tableaux historiques sont
+conservés dans le [rapport de validation de l’interface](rapports/validation-interface.md).
+Ils ne constituent pas une qualification de la release courante.

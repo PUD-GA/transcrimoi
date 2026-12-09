@@ -6,6 +6,11 @@ licences disponibles des paquets Python et informations FFmpeg). Cette collecte 
 pas exhaustive et ne clôt pas les obligations de redistribution. Voir les
 [limites des préversions](paquets-autonomes.md#notices-et-distribution-restante).
 
+Le code et la documentation originaux de transcrimoi sont sous **Apache 2.0** :
+[LICENSE](../LICENSE) et [NOTICE](../NOTICE). Ces conditions ne remplacent pas celles
+ci-dessous. `NOTICE` conserve notamment l’attribution et la licence MIT du code
+parakeet.cpp présent dans le correctif local de progression.
+
 | Composant | Référence | Licence indiquée en amont |
 |---|---|---|
 | parakeet.cpp | Commit dans `backend.lock.json` | MIT |
@@ -45,4 +50,4 @@ Sources à conserver/contrôler pour l’assemblage :
 Les composants CED et voice-detect ne sont pas liés au runtime de ce prototype ;
 leurs sous-modules peuvent être présents dans un clone de travail mais ne sont pas
 nécessaires au build retenu. Aucun code de noScribe/noScribeEditor n’est repris.
-La licence propre du nouveau projet reste à choisir avant publication.
+Le choix d’Apache 2.0 pour le projet ne clôt pas l’audit des composants tiers avant publication.

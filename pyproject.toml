@@ -1,13 +1,21 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "transcrimoi"
-version = "0.3.0"
+version = "0.4.0"
 description = "Transcription et diarisation locales avec exports texte, tabulés, SRT et WebVTT"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/PUD-GA/transcrimoi"
+Documentation = "https://github.com/PUD-GA/transcrimoi/tree/main/docs"
+Issues = "https://github.com/PUD-GA/transcrimoi/issues"
 
 [project.optional-dependencies]
 gui = ["PySide6-Essentials>=6.8,<7"]

@@ -1,3 +1,4 @@
+import io
 import os
 from pathlib import Path
 import sys
@@ -8,7 +9,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from scripts.build_desktop import archive_bundle, artifact_name, stage_runtime, stamp_manifest
+from scripts.build_desktop import archive_bundle, artifact_name, collect_notices, stage_runtime, stamp_manifest
 from transcrimoi import __version__
 from transcrimoi.model_verification import verify_model
 from transcrimoi.runtime import model_cache_directory, project_root
@@ -84,6 +85,36 @@ class PackageTests(unittest.TestCase):
             for item in read_json(stage / "build/backend.json")["binaries"].values():
                 self.assertTrue(item["path"].startswith("bin/"))
                 self.assertEqual(item["sha256"], sha256_file(stage / item["path"]))
+
+    def test_desktop_notices_preserve_project_and_third_party_licenses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, stage = Path(tmp) / "source", Path(tmp) / "stage"
+            files = {"LICENSE": "Apache License, Version 2.0 — project license",
+                     "NOTICE": "Project notice with upstream attribution",
+                     "docs/paquets-autonomes.md": "test guide",
+                     "docs/composants-tiers.md": "test third-party inventory",
+                     "docs/formats-export.md": "test export guide",
+                     "vendor/parakeet.cpp/LICENSE": "test upstream MIT license",
+                     "vendor/parakeet.cpp/third_party/ggml/LICENSE": "test GGML MIT license"}
+            for name, text in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            write_json(stage / "backend.lock.json", {
+                "model_repository": "test/models", "model_revision": "test-revision",
+                "models": {"asr": {"repository": "test/fluid", "revision": "test-revision"}},
+            })
+            with patch("scripts.build_desktop.urllib.request.urlopen",
+                       side_effect=lambda *args, **kwargs: io.BytesIO(b"test model license")), \
+                    patch("scripts.build_desktop.importlib.metadata.distribution", return_value=SimpleNamespace(files=[])), \
+                    patch("scripts.build_desktop.subprocess.run", return_value=SimpleNamespace(stdout=b"test FFmpeg license")):
+                collect_notices(root, stage, root / "ffmpeg")
+            notices = stage / "notices"
+            self.assertEqual((notices / "transcrimoi-LICENSE").read_bytes(), (root / "LICENSE").read_bytes())
+            self.assertEqual((notices / "transcrimoi-NOTICE").read_bytes(), (root / "NOTICE").read_bytes())
+            self.assertEqual((notices / "parakeet.cpp-LICENSE").read_text(), "test upstream MIT license")
+            self.assertEqual((notices / "ggml-LICENSE").read_text(), "test GGML MIT license")
+            self.assertTrue((notices / "FluidSpeechPro-LICENSE.txt").is_file())
 
     def test_manifest_uses_final_binary_hashes_after_packaging(self):
         with tempfile.TemporaryDirectory() as tmp:

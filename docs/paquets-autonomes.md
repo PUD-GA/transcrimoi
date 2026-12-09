@@ -2,8 +2,9 @@
 
 **Paquets de validation, pas des releases qualifiées.** Ils ne sont ni signés avec une
 identité éditeur, ni notariés sur macOS. Leur installation sur machines propres reste
-à qualifier ; le projet n’a pas encore choisi sa licence. L’inventaire des notices ne
-remplace pas l’audit de redistribution des bibliothèques, de Qt et du build FFmpeg.
+à qualifier. Le code original de transcrimoi est sous Apache 2.0 ; les composants tiers
+conservent leurs licences. L’inventaire des notices ne remplace pas l’audit de
+redistribution des bibliothèques, de Qt et du build FFmpeg.
 Ne pas annoncer ces préversions comme des installateurs prêts à distribuer.
 
 ## Première validation des paquets
@@ -11,8 +12,9 @@ Ne pas annoncer ces préversions comme des installateurs prêts à distribuer.
 Le [build manuel avec packaging](https://github.com/PUD-GA/transcrimoi/actions/runs/43646231299)
 a réussi sur les trois OS. Les rapports du binaire gelé confirment Qt, FFmpeg et Fluid
 sur trois secondes de silence (zéro bloc) : macOS arm64, Windows AMD64 et Linux x86-64.
-Les artefacts `transcrimoi-preview-*` pèsent environ 1,09 Go (macOS), 1,12 Go
-(Windows) et 1,19 Go (Linux), modèles inclus. La suite de tests atteint 136 cas sous Linux local.
+Les artefacts historiques `transcrimoi-preview-*` pesaient environ 1,09 Go (macOS),
+1,12 Go (Windows) et 1,19 Go (Linux), modèles inclus. Ce build précédait les changements
+actuels ; il ne valide pas à lui seul la prochaine release.
 
 Le paquet Linux local a également été extrait hors du dépôt et testé avec un `PATH`
 vide et sans environnement Python actif. Aucun cache n’est écrit dans ses ressources.
@@ -21,20 +23,26 @@ la parole réelle dans les paquets, ni une autorisation de redistribution publiq
 
 ## Releases : téléchargement direct des archives finales
 
-L’option manuelle `release` crée une **Release de préversion en brouillon**, uniquement
-après réussite du build et des diagnostics sur les trois OS. Ses pièces jointes (Assets)
+Pousser un tag `v<version>` construit et publie une **Release de préversion**, uniquement
+après réussite du build et des diagnostics sur les trois OS. L’option manuelle `release`
+conserve un **brouillon** à vérifier et publier manuellement. Les pièces jointes (Assets)
 sont les archives finales : ZIP Windows compressé, `.app.zip` macOS créé avec `ditto`
 pour préserver liens et permissions, et `.tar.gz` Linux. **Une seule extraction est
 nécessaire sur chaque plateforme.** Ne pas télécharger les archives « Source code ».
 
 Les tailles, SHA-256 et rapports de diagnostic sont joints séparément. Le job de Release
-vérifie les trois archives et leurs empreintes avant tout envoi. Un tag unique inclut
-la version, le numéro d’exécution et la tentative ; une relance n’écrase pas une préversion
-précédente. Les pièces jointes de Release n’expirent pas après sept jours.
+vérifie les trois archives et leurs empreintes avant tout envoi. Le tag est `v<version>`
+(par exemple `v0.4.0`), sur le commit testé. Le tag poussé est accepté uniquement s’il
+correspond à ce commit ; aucun tag ni aucune Release n’est déplacé ou écrasé.
+Les anciens tags `preview-v…-<exécution>-<tentative>` sont conservés comme historique.
+Les pièces jointes de Release n’expirent pas après sept jours.
 
-Le brouillon permet une vérification avant publication manuelle depuis **Releases**.
-Il ne résout ni les réserves de licence, ni la signature/notarisation, ni la qualification.
-Aucune publication publique automatique n’est effectuée.
+En mode manuel, le brouillon permet une vérification avant publication depuis **Releases**.
+En mode tag, les neuf fichiers sont d’abord téléversés dans un brouillon ; celui-ci est
+rendu public uniquement après réussite complète. Cela ne résout ni les réserves de licence,
+ni la signature/notarisation, ni la qualification. Suivre la
+[procédure de release](release.md), en particulier l’audit des composants tiers et les
+vérifications qui doivent précéder la publication.
 
 ## Artefacts Actions : secours et rapports
 
@@ -64,8 +72,10 @@ GitHub → Actions → **Desktop CPU** → **Run workflow**, branche `main` :
    **Releases**, puis publier manuellement la préversion si sa diffusion est autorisée.
    Le jeton GitHub reçoit le droit d’écriture uniquement dans le job de Release.
 
-Un push ou une pull request ne lance que les tests simulés et la capture, sans modèles
-ni packaging. Un paquet n’est archivé qu’après réussite du diagnostic du binaire gelé.
+Un push de branche ou une pull request ne lance que les tests simulés et la capture,
+sans modèles ni packaging. Un push de tag `v<version>` lance la construction et la
+publication de la préversion. Un paquet n’est archivé qu’après réussite du diagnostic
+du binaire gelé.
 
 ## Ouvrir une préversion
 
@@ -128,14 +138,16 @@ L’archive est construite après le diagnostic ; sa taille et son SHA-256 sont 
 
 ## Notices et distribution restante
 
-Les préversions contiennent un dossier `notices/` : attributions des modèles,
-licences figées des modèles et du runtime, licences disponibles de Qt/Python,
+Les préversions contiennent un dossier `notices/` : licence Apache 2.0 du projet
+(`transcrimoi-LICENSE`), notices du projet et du correctif natif (`transcrimoi-NOTICE`),
+attributions des modèles, licences figées des modèles et du runtime, licences disponibles de Qt/Python,
 configuration et licence annoncées par FFmpeg. Les licences de dépendances système
 collectées automatiquement ne sont pas garanties exhaustives. Les versions du build
 et les références des poids sont conservées avec le runtime.
 
-Avant distribution publique : choisir la licence du projet, compléter les notices et
-les obligations de source/reconstruction/remplacement des composants, auditer FFmpeg
-et ses codecs/bibliothèques, signer les paquets et notarier macOS, qualifier les CPU et
-les machines propres, puis fabriquer les vrais installateurs Windows/macOS/Linux.
-Voir aussi [les composants tiers](composants-tiers.md).
+Avant publication : compléter les notices et les obligations de
+source/reconstruction/remplacement des composants tiers, auditer FFmpeg
+et ses codecs/bibliothèques. Pour une distribution stable qualifiée, il reste aussi
+à signer les paquets, notarier macOS, qualifier les CPU et les machines propres,
+puis fabriquer les installateurs Windows/macOS/Linux. Voir la
+[procédure de release](release.md) et les [composants tiers](composants-tiers.md).
