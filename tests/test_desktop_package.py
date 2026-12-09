@@ -1,12 +1,13 @@
 import io
 import os
 from pathlib import Path
+import runpy
 import sys
 import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 
 from scripts.build_desktop import archive_bundle, artifact_name, collect_notices, stage_runtime, stamp_manifest
@@ -55,6 +56,25 @@ class RuntimePathsTests(unittest.TestCase):
 
 
 class PackageTests(unittest.TestCase):
+    def test_macos_spec_sets_the_release_version_and_native_icon(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp)
+            (stage / "bin").mkdir()
+            write_json(stage / "backend.lock.json", {"models": {}})
+            analysis = Mock(return_value=SimpleNamespace(pure=[], scripts=[], binaries=[], datas=[]))
+            bundle = Mock()
+            with patch.object(sys, "platform", "darwin"), \
+                    patch.dict(os.environ, {"TRANSCRIMOI_PACKAGE_STAGE": str(stage)}):
+                runpy.run_path(str(root / "scripts/transcrimoi.spec"), init_globals={
+                    "SPECPATH": str(root / "scripts"), "Analysis": analysis,
+                    "PYZ": Mock(), "EXE": Mock(), "COLLECT": Mock(), "BUNDLE": bundle,
+                })
+            self.assertEqual(bundle.call_args.kwargs["version"], __version__)
+            self.assertEqual(bundle.call_args.kwargs["icon"], str(root / "icones/transcrimoi.icns"))
+            self.assertIn((str(root / "transcrimoi/assets/transcrimoi.png"), "transcrimoi/assets"),
+                          analysis.call_args.kwargs["datas"])
+
     def test_artifact_name_contains_version_os_and_architecture(self):
         with patch("scripts.build_desktop.platform.system", return_value="Windows"), \
                 patch("scripts.build_desktop.platform.machine", return_value="AMD64"):
@@ -91,6 +111,7 @@ class PackageTests(unittest.TestCase):
             root, stage = Path(tmp) / "source", Path(tmp) / "stage"
             files = {"LICENSE": "Apache License, Version 2.0 — project license",
                      "NOTICE": "Project notice with upstream attribution",
+                     "AUTHORS.md": "Project authors and affiliations",
                      "docs/paquets-autonomes.md": "test guide",
                      "docs/composants-tiers.md": "test third-party inventory",
                      "docs/formats-export.md": "test export guide",
@@ -112,6 +133,7 @@ class PackageTests(unittest.TestCase):
             notices = stage / "notices"
             self.assertEqual((notices / "transcrimoi-LICENSE").read_bytes(), (root / "LICENSE").read_bytes())
             self.assertEqual((notices / "transcrimoi-NOTICE").read_bytes(), (root / "NOTICE").read_bytes())
+            self.assertEqual((notices / "AUTHORS.md").read_bytes(), (root / "AUTHORS.md").read_bytes())
             self.assertEqual((notices / "parakeet.cpp-LICENSE").read_text(), "test upstream MIT license")
             self.assertEqual((notices / "ggml-LICENSE").read_text(), "test GGML MIT license")
             self.assertTrue((notices / "FluidSpeechPro-LICENSE.txt").is_file())

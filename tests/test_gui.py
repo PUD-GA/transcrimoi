@@ -94,6 +94,9 @@ class GuiTests(unittest.TestCase):
         self.loader.stop()
         self.temp.cleanup()
 
+    def test_window_uses_the_packaged_application_icon(self):
+        self.assertFalse(self.window.windowIcon().pixmap(32, 32).isNull())
+
     def wait_for(self, condition, timeout=30):
         deadline = time.monotonic() + timeout
         while not condition() and time.monotonic() < deadline:

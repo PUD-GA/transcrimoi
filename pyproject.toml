@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "transcrimoi"
-version = "0.4.0"
+version = "0.5.0"
 description = "Transcription et diarisation locales avec exports texte, tabulés, SRT et WebVTT"
+authors = [{name = "Max Beligné"}]
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -29,3 +30,9 @@ transcrimoi-gui = "transcrimoi.gui:main"
 
 [tool.setuptools.packages.find]
 include = ["transcrimoi*"]
+
+[tool.setuptools.package-data]
+transcrimoi = ["assets/*.png"]
+
+[tool.setuptools.data-files]
+"share/doc/transcrimoi" = ["AUTHORS.md"]

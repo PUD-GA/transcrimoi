@@ -1,5 +1,7 @@
-# Sources utiles pour reconstruire et valider ; aucun média, modèle ou résultat local.
-include .gitignore .gitattributes README.md CHANGELOG.md LICENSE NOTICE backend.lock.json
+# Sources et ressources graphiques ; aucun média à transcrire, modèle ou résultat local.
+include .gitignore .gitattributes README.md CHANGELOG.md LICENSE NOTICE AUTHORS.md backend.lock.json
+recursive-include icones *.png *.ico *.icns *.md
+recursive-include transcrimoi/assets *.png
 recursive-include docs *.md
 recursive-include .github/workflows *.yml
 recursive-include scripts *.py *.spec *.patch

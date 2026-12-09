@@ -67,6 +67,7 @@ def collect_notices(root: Path, stage: Path, ffmpeg: Path) -> None:
     notices.mkdir()
     for source, name in ((root / "LICENSE", "transcrimoi-LICENSE"),
                          (root / "NOTICE", "transcrimoi-NOTICE"),
+                         (root / "AUTHORS.md", "AUTHORS.md"),
                          (root / "docs/paquets-autonomes.md", "LISEZ-MOI.md"),
                          (root / "docs/composants-tiers.md", "composants-tiers.md"),
                          (root / "docs/formats-export.md", "FORMATS.md"),
@@ -180,7 +181,7 @@ def main() -> None:
         os.chdir(previous)
         timer.cancel()
     report = read_json(work / "self-test/report.json")
-    if report.get("status") != "completed" or not report.get("frozen"):
+    if report.get("status") != "completed" or not report.get("frozen") or report.get("icon_loaded") is not True:
         raise RuntimeError("Le diagnostic du paquet autonome n'a pas abouti")
     archive = archive_bundle(bundle, output / artifact_name())
     write_json(output / f"{archive.name}.sha256.json", {"file": archive.name, "bytes": archive.stat().st_size,

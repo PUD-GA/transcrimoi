@@ -13,6 +13,8 @@
 
 - [Tests, corpus locaux et expériences](../tests/README.md)
 - [Paquets autonomes et diagnostics](paquets-autonomes.md)
+- [Icône et intégration au bureau](icone-application.md)
+- [Auteurs et contributions](../AUTHORS.md)
 - [Procédure et points à valider avant release](release.md)
 - [Licence Apache 2.0 du projet](../LICENSE) et [notices](../NOTICE)
 - [Composants tiers et obligations de redistribution](composants-tiers.md)

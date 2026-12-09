@@ -32,7 +32,7 @@ nécessaire sur chaque plateforme.** Ne pas télécharger les archives « Source
 
 Les tailles, SHA-256 et rapports de diagnostic sont joints séparément. Le job de Release
 vérifie les trois archives et leurs empreintes avant tout envoi. Le tag est `v<version>`
-(par exemple `v0.4.0`), sur le commit testé. Le tag poussé est accepté uniquement s’il
+(par exemple `v0.5.0`), sur le commit testé. Le tag poussé est accepté uniquement s’il
 correspond à ce commit ; aucun tag ni aucune Release n’est déplacé ou écrasé.
 Les anciens tags `preview-v…-<exécution>-<tentative>` sont conservés comme historique.
 Les pièces jointes de Release n’expirent pas après sept jours.

@@ -1,18 +1,18 @@
 # transcrimoi
 
-**Version 0.4.0 — préversion autonome, sous Apache 2.0.**
+**Version 0.5.0 — préversion autonome, sous Apache 2.0.**
 [Notes de version](CHANGELOG.md) · [Documentation](docs/README.md) ·
 [Releases](https://github.com/PUD-GA/transcrimoi/releases)
 
 ## Télécharger l’application
 
-[**Ouvrir la release 0.4.0**](https://github.com/PUD-GA/transcrimoi/releases/tag/v0.4.0)
+[**Ouvrir la release 0.5.0**](https://github.com/PUD-GA/transcrimoi/releases/tag/v0.5.0)
 
 | Plateforme | Application autonome |
 |---|---|
-| Windows x86-64 | [Télécharger le ZIP](https://github.com/PUD-GA/transcrimoi/releases/download/v0.4.0/transcrimoi-preview-0.4.0-windows-x86_64.zip) |
-| macOS Apple Silicon | [Télécharger l’application](https://github.com/PUD-GA/transcrimoi/releases/download/v0.4.0/transcrimoi-preview-0.4.0-macos-arm64.app.zip) |
-| Linux x86-64 | [Télécharger l’archive](https://github.com/PUD-GA/transcrimoi/releases/download/v0.4.0/transcrimoi-preview-0.4.0-linux-x86_64.tar.gz) |
+| Windows x86-64 | [Télécharger le ZIP](https://github.com/PUD-GA/transcrimoi/releases/download/v0.5.0/transcrimoi-preview-0.5.0-windows-x86_64.zip) |
+| macOS Apple Silicon | [Télécharger l’application](https://github.com/PUD-GA/transcrimoi/releases/download/v0.5.0/transcrimoi-preview-0.5.0-macos-arm64.app.zip) |
+| Linux x86-64 | [Télécharger l’archive](https://github.com/PUD-GA/transcrimoi/releases/download/v0.5.0/transcrimoi-preview-0.5.0-linux-x86_64.tar.gz) |
 
 Environ **1,1 à 1,2 Go**, modèles et dépendances inclus. Ne pas choisir « Source code ».
 Ces liens sont activés lorsque le build de release a terminé avec succès ; en attendant,
@@ -356,6 +356,15 @@ a réussi sur les trois ; son silence synthétique ne remplace pas un essai d’
 - La VAD native charge encore l’audio complet en mémoire.
 - Vérifier les décalages audio/vidéo, chevauchements, bruits et fichiers sans parole.
 - Qualifier les préversions autonomes, fabriquer les installateurs signés et compléter les notices des composants tiers.
+
+## Auteur et icône
+
+Voir [AUTHORS.md](AUTHORS.md) pour les contributions au code.
+Depuis la 0.5.0, l’icône fournie dans [`icones/`](icones/README.md) est intégrée à la
+fenêtre et aux paquets Windows/macOS. Sous Linux, le paquet peut être ajouté au menu
+des applications avec `./transcrimoi --install-desktop`.
+Voir [l’intégration de l’icône](docs/icone-application.md). Les archives 0.4.0 déjà
+publiées ne sont pas modifiées par cet ajout.
 
 ## Licence
 

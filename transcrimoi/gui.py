@@ -12,7 +12,7 @@ import threading
 import time
 
 from PySide6.QtCore import QStandardPaths, QThread, QTimer, QUrl, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QDesktopServices, QDragEnterEvent, QDropEvent
+from PySide6.QtGui import QCloseEvent, QDesktopServices, QDragEnterEvent, QDropEvent, QIcon
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
     QMessageBox, QProgressBar, QProxyStyle, QPushButton, QStyle, QToolTip, QVBoxLayout, QWidget,
@@ -22,6 +22,7 @@ from . import __version__
 from .assignment import OMITTED_ASR_TOKENS, Segmentation
 from .backend import Backend
 from .exports import DEFAULT_FORMAT, FORMATS, get_format, render_export, validate_output
+from .desktop import configure_application, icon_path, install_linux_launcher, prepare_platform_identity
 from .job import Job
 from .process import Cancelled
 from .runtime import project_root
@@ -170,6 +171,7 @@ class MainWindow(QMainWindow):
         self._active_phase: str | None = None
         self._segments_decoded = 0
         self.setWindowTitle("Transcrimoi")
+        self.setWindowIcon(QIcon(str(icon_path())))
         self.resize(740, 470)
         self.setAcceptDrops(True)
 
@@ -577,11 +579,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Interface locale transcrimoi — Fluid Speech Pro CPU")
     parser.add_argument("--project-root", type=Path, default=project_root(),
                         help="Dossier contenant backend.lock.json, build/ et models/")
+    parser.add_argument("--install-desktop", action="store_true",
+                        help="Linux : ajouter le paquet autonome au menu des applications")
     args = parser.parse_args(argv)
+    if args.install_desktop:
+        if not getattr(sys, "frozen", False):
+            parser.error("Cette option est réservée au paquet autonome Linux")
+        try:
+            launcher = install_linux_launcher(Path(sys.executable))
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        print(f"Lanceur installé : {launcher}")
+        return 0
+    prepare_platform_identity()
     app = QApplication.instance() or QApplication([sys.argv[0]])
-    app.setApplicationName("Transcrimoi")
-    app.setApplicationDisplayName("Transcrimoi")
-    app.setOrganizationName("transcrimoi")
+    configure_application(app)
     window = MainWindow(args.project_root)
     window.show()
     return app.exec()

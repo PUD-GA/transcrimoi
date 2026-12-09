@@ -2,11 +2,12 @@
 
 ## Type de version
 
-La version **0.4.0** est destinée à une publication comme **préversion** GitHub
-(`prerelease`), pas comme une 1.0 qualifiée. Une préversion publique 0.3.0 existe déjà
-sous le tag historique `preview-v0.3.0-43883841129-1` ; ne pas la déplacer ni la remplacer.
+La version **0.5.0** est destinée à une publication comme **préversion** GitHub
+(`prerelease`), pas comme une 1.0 qualifiée. Les anciennes préversions 0.3.0
+(`preview-v0.3.0-43883841129-1`) et 0.4.0 (`v0.4.0`) restent publiées ; ne pas les
+remplacer ni déplacer leurs tags.
 
-Les nouvelles releases utilisent un tag lisible `v<version>`, par exemple `v0.4.0`.
+Les nouvelles releases utilisent un tag lisible `v<version>`, par exemple `v0.5.0`.
 La version doit être identique dans `pyproject.toml`, `transcrimoi/__init__.py`, les
 notes de `CHANGELOG.md`, les noms d’archives et les diagnostics embarqués.
 
@@ -23,6 +24,8 @@ notes de `CHANGELOG.md`, les noms d’archives et les diagnostics embarqués.
 - Tester la nouvelle progression sur parole réelle, notamment un média comportant
   plus de 16 segments VAD, et vérifier que les exports restent identiques.
 - Relire les limites dans les notes de version et vérifier les archives finales.
+- Vérifier le chargement de l’icône (`icon_loaded: true`),
+  son affichage dans le système et la présence de `AUTHORS.md` dans les notices.
 
 La licence du projet est **Apache 2.0**. Ce choix ne vaut pas validation de la
 redistribution des modèles, de Qt ou de FFmpeg. La présence d’un ancien paquet public
@@ -65,8 +68,8 @@ Après les vérifications, sur le commit à publier :
 
 ```bash
 git push origin main
-git tag -a v0.4.0 -m "transcrimoi 0.4.0 — préversion"
-git push origin v0.4.0
+git tag -a v0.5.0 -m "transcrimoi 0.5.0 — préversion"
+git push origin v0.5.0
 ```
 
 Le workflow refuse un tag ne correspondant pas à la version du code, puis construit
@@ -77,7 +80,7 @@ sans runner ne produit pas de release publique incomplète.
 
 `scripts/publish_release.py` vérifie aussi que le tag distant désigne le commit testé.
 Il ne déplace aucun tag et n’écrase jamais une release existante. Les utilisateurs
-accèdent à la page `/releases/tag/v0.4.0` et aux liens directs du README ; ne pas utiliser
+accèdent à la page `/releases/tag/v0.5.0` et aux liens directs du README ; ne pas utiliser
 `/releases/latest`, qui peut exclure les préversions.
 
 ## Construire un brouillon sans publication automatique
@@ -89,7 +92,8 @@ accèdent à la page `/releases/tag/v0.4.0` et aux liens directs du README ; ne 
 3. Le workflow teste les trois OS, recompile les moteurs avec les correctifs, construit
    les paquets et lance leur diagnostic avant de préparer la Release.
 4. `scripts/prepare_release.py` exige les trois archives, leurs tailles/SHA-256 et
-   des diagnostics gelés réussis de la bonne version, avec le protocole de progression.
+   des diagnostics gelés réussis de la bonne version, avec le protocole de progression
+   et l’icône chargée.
    Les notes sont tirées de `CHANGELOG.md` et leurs liens pointent sur le tag construit.
 5. Le job crée un **brouillon de préversion**, ciblant le commit testé, avec les neuf
    pièces jointes (trois archives, trois empreintes, trois diagnostics).

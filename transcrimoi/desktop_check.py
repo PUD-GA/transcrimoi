@@ -8,6 +8,7 @@ import wave
 
 from . import __version__
 from .backend import Backend
+from .desktop import configure_application, prepare_platform_identity
 from .job import Job
 from .runtime import project_root
 from .storage import write_json
@@ -28,13 +29,15 @@ def check_desktop(directory: Path) -> None:
         if not ffmpeg.is_file():
             raise FileNotFoundError("FFmpeg doit être embarqué, pas fourni par le PATH de la machine")
         backend = Backend.verified(root)
+        prepare_platform_identity()
         app = QApplication.instance() or QApplication([])
-        app.setApplicationName("Transcrimoi")
-        app.setApplicationDisplayName("Transcrimoi")
-        app.setOrganizationName("transcrimoi")
+        configure_application(app)
         window = MainWindow(root, directory / "work")
         window.show()
         app.processEvents()
+        if window.windowIcon().pixmap(32, 32).isNull():
+            raise RuntimeError("Icône absente du paquet autonome")
+        report["icon_loaded"] = True
         if not window.grab().save(str(directory / "window.png")):
             raise RuntimeError("Capture Qt impossible")
         source = directory / "silence été.wav"

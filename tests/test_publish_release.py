@@ -27,6 +27,7 @@ class PublishReleaseTests(unittest.TestCase):
             })
             write_json(self.assets / f"{base}-self-test.json", {
                 "status": "completed", "frozen": True, "application": __version__, "progress_protocol": 1,
+                "icon_loaded": True,
             })
         self.notes = self.root / "notes.md"
         self.notes.write_text("Release notes for test", encoding="utf-8")

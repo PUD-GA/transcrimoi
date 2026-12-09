@@ -43,7 +43,8 @@ def validate_assets(directory: Path) -> list[Path]:
         diagnostic = read_json(report)
         if (not isinstance(diagnostic, dict)
                 or diagnostic.get("status") != "completed" or diagnostic.get("frozen") is not True
-                or diagnostic.get("application") != __version__ or diagnostic.get("progress_protocol") != 1):
+                or diagnostic.get("application") != __version__ or diagnostic.get("progress_protocol") != 1
+                or diagnostic.get("icon_loaded") is not True):
             raise ValueError(f"Diagnostic du paquet non validé : {report.name}")
         archives.append(archive)
     if {path.name for path in directory.iterdir()} != expected:

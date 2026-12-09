@@ -1,9 +1,11 @@
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
 from scripts.prepare_release import PLATFORMS, release_notes, validate_assets, version_changes
 from transcrimoi import __version__
+from tests.paths import ROOT
 from transcrimoi.storage import sha256_file, write_json
 
 
@@ -23,7 +25,7 @@ class ReleaseAssetsTests(unittest.TestCase):
             })
             write_json(self.root / f"{base}-self-test.json", {
                 "status": "completed", "frozen": True,
-                "application": __version__, "progress_protocol": 1,
+                "application": __version__, "progress_protocol": 1, "icon_loaded": True,
             })
             self.archives.append(archive)
 
@@ -69,13 +71,15 @@ class ReleaseAssetsTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Diagnostic"):
                     validate_assets(self.root)
 
-    def test_old_version_or_motor_diagnostic_blocks_release(self):
+    def test_old_version_motor_or_missing_icon_diagnostic_blocks_release(self):
         report = next(self.root.glob("*-self-test.json"))
         for fields in ({"application": "0.0.0"}, {"application": None},
-                       {"progress_protocol": None}, {"progress_protocol": 2}):
+                       {"progress_protocol": None}, {"progress_protocol": 2},
+                       {"icon_loaded": None}, {"icon_loaded": False}, {"icon_loaded": "true"}):
             with self.subTest(fields=fields):
                 write_json(report, {"status": "completed", "frozen": True,
-                                    "application": __version__, "progress_protocol": 1, **fields})
+                                    "application": __version__, "progress_protocol": 1,
+                                    "icon_loaded": True, **fields})
                 with self.assertRaisesRegex(ValueError, "Diagnostic"):
                     validate_assets(self.root)
 
@@ -90,11 +94,23 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.assertIn("Une seule extraction", notes)
         self.assertIn("non notariés", notes)
         self.assertIn("Source code", notes)
-        self.assertIn("segments encodés et transcrits", notes)
-        self.assertIn(f"https://github.com/PUD-GA/transcrimoi/blob/v{__version__}/docs/release.md", notes)
+        self.assertIn("Nouvelle icône", notes)
+        self.assertIn("--install-desktop", notes)
+        self.assertIn(f"https://github.com/PUD-GA/transcrimoi/blob/v{__version__}/docs/icone-application.md", notes)
+        self.assertIn(f"https://github.com/PUD-GA/transcrimoi/blob/v{__version__}/AUTHORS.md", notes)
+        self.assertNotIn("segments encodés et transcrits", notes)
 
 
 class ReleaseNotesTests(unittest.TestCase):
+    def test_changelog_lists_current_and_historical_versions_in_order(self):
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        versions = re.findall(r"^## (\d+\.\d+\.\d+)\b", text, flags=re.MULTILINE)
+        self.assertEqual(versions[0], __version__)
+        self.assertEqual(len(versions), len(set(versions)))
+        self.assertEqual(versions, sorted(versions, key=lambda version: tuple(map(int, version.split("."))), reverse=True))
+        for version in ("0.1.0", "0.2.0", "0.3.0", "0.4.0"):
+            self.assertIn(version, versions)
+
     def test_notes_are_extracted_only_from_the_matching_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "CHANGELOG.md"
