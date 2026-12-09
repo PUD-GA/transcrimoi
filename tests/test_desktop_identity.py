@@ -162,5 +162,10 @@ class QtIconTests(unittest.TestCase):
             from PySide6.QtGui import QImageReader
             for name in ("transcrimoi/assets/transcrimoi.png", "icones/transcrimoi.ico", "icones/transcrimoi.icns"):
                 reader = QImageReader(str(root / name))
-                self.assertEqual(reader.imageCount(), 1 if name.endswith("png") else 7)
-                self.assertFalse(reader.read().isNull())
+                try:
+                    self.assertEqual(reader.imageCount(), 1 if name.endswith("png") else 7)
+                    self.assertFalse(reader.read().isNull())
+                finally:
+                    # QImageReader garde son fichier ouvert ; le fermer avant
+                    # TemporaryDirectory.cleanup(), notamment sous Windows.
+                    del reader
