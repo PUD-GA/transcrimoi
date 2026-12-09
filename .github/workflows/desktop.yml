@@ -64,7 +64,7 @@ jobs:
       - name: Vérifier les fichiers publiables et la séparation des données locales
         run: python tests/tools/check_repository.py
       - name: Tests noyau et fenêtre (inférence simulée)
-        run: python -m unittest discover -s tests -v
+        run: python tests/tools/run_unit_tests.py
       - name: Capture de la fenêtre
         env:
           QT_QPA_PLATFORM: ${{ runner.os == 'Windows' && 'windows' || 'offscreen' }}
