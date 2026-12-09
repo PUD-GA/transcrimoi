@@ -2,8 +2,9 @@
 
 ## Type de version
 
-La version **0.5.0** est destinée à une publication comme **préversion** GitHub
-(`prerelease`), pas comme une 1.0 qualifiée. Les anciennes préversions 0.3.0
+La version publique **0.5.0** est affichée comme **Latest** sur GitHub après demande
+explicite de promotion. Ce statut ne signifie ni signature éditeur ni qualification
+complète d’une 1.0. Les anciennes préversions 0.3.0
 (`preview-v0.3.0-43883841129-1`) et 0.4.0 (`v0.4.0`) restent publiées ; ne pas les
 remplacer ni déplacer leurs tags.
 
@@ -80,8 +81,21 @@ sans runner ne produit pas de release publique incomplète.
 
 `scripts/publish_release.py` vérifie aussi que le tag distant désigne le commit testé.
 Il ne déplace aucun tag et n’écrase jamais une release existante. Les utilisateurs
-accèdent à la page `/releases/tag/v0.5.0` et aux liens directs du README ; ne pas utiliser
-`/releases/latest`, qui peut exclure les préversions.
+accèdent à la page `/releases/tag/v0.5.0` et aux liens directs du README. Le raccourci
+`/releases/latest` ne vise une version qu’après sa promotion explicite, décrite ci-dessous.
+
+## Afficher une release publique comme Latest
+
+Le workflow **Afficher une release comme Latest** (`promote-release.yml`) permet de
+promouvoir explicitement une release existante, en fournissant son tag et le SHA complet
+du commit testé. Il vérifie le tag, le commit et les neuf pièces jointes, puis retire
+`prerelease` et définit `make_latest=true`. Le titre devient `transcrimoi <version>` ;
+les notes, leurs avertissements et les archives restent inchangés. Aucun tag n’est déplacé.
+
+Le lancement par push est limité au marqueur d’amorçage explicite de la 0.5.0 ; les
+promotions ultérieures demandent un lancement manuel. Le workflow de construction
+continue à publier des préversions par défaut. Après promotion, `/releases/latest`
+et l’encart Releases pointent vers la version retenue.
 
 ## Construire un brouillon sans publication automatique
 

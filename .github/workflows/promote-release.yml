@@ -1,0 +1,89 @@
+name: Afficher une release comme Latest
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release publique à afficher comme Latest"
+        required: true
+        default: "v0.5.0"
+        type: string
+      commit:
+        description: "SHA complet du commit testé par le build de release"
+        required: true
+        default: "ba28e3828107a8dc5d28580dc1a9df462c1264f7"
+        type: string
+  push:
+    branches: [main]
+    paths: [.github/workflows/promote-release.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    # Amorçage explicite pour la 0.5.0 ; une modification ultérieure du fichier
+    # ne doit pas remettre automatiquement cette ancienne version en Latest.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[latest:v0.5.0]')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag || 'v0.5.0' }}
+      TESTED_COMMIT: ${{ inputs.commit || 'ba28e3828107a8dc5d28580dc1a9df462c1264f7' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - name: Vérifier la release et modifier uniquement son statut et son titre
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+
+          tag = os.environ['RELEASE_TAG']
+          commit = os.environ['TESTED_COMMIT']
+          repo = os.environ['GH_REPO']
+          if not re.fullmatch(r'v\d+\.\d+\.\d+', tag) or not re.fullmatch(r'[0-9a-f]{40}', commit):
+              raise SystemExit('Tag ou commit de release invalide')
+          head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          if head != commit:
+              raise SystemExit('Le tag ne désigne pas le commit testé attendu')
+
+          def api(path):
+              return json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/{path}'], text=True))
+
+          release = api(f'releases/tags/{tag}')
+          if release['draft'] or release['tag_name'] != tag or release['target_commitish'] != commit:
+              raise SystemExit('La release publique ne correspond pas au commit testé')
+          version = tag[1:]
+          expected = set()
+          for platform, suffix in (('windows-x86_64', '.zip'), ('macos-arm64', '.app.zip'), ('linux-x86_64', '.tar.gz')):
+              base = f'transcrimoi-preview-{version}-{platform}'
+              expected.update((base + suffix, base + suffix + '.sha256.json', base + '-self-test.json'))
+          if {a['name'] for a in release['assets']} != expected or len(release['assets']) != len(expected):
+              raise SystemExit('Les neuf pièces jointes attendues ne sont pas présentes')
+          if any(a['state'] != 'uploaded' or a['size'] <= 0 for a in release['assets']):
+              raise SystemExit('Une pièce jointe est vide ou incomplète')
+
+          def fingerprint(item):
+              return sorted((a['id'], a['name'], a['size'], a.get('digest')) for a in item['assets'])
+
+          payload = {'prerelease': False, 'make_latest': 'true', 'name': f'transcrimoi {version}'}
+          subprocess.run(['gh', 'api', '--method', 'PATCH', f"repos/{repo}/releases/{release['id']}", '--input', '-'],
+                         input=json.dumps(payload), text=True, check=True, stdout=subprocess.DEVNULL)
+          updated = api(f'releases/tags/{tag}')
+          latest = api('releases/latest')
+          if updated['draft'] or updated['prerelease'] or latest['id'] != release['id']:
+              raise SystemExit('Le statut Latest n’a pas été confirmé')
+          if updated['body'] != release['body'] or fingerprint(updated) != fingerprint(release):
+              raise SystemExit('Les notes ou les pièces jointes ont changé pendant la promotion')
+          print(f"Latest confirmé : {updated['html_url']} ; notes et neuf pièces jointes inchangées.")
+          PY

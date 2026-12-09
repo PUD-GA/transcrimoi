@@ -1,8 +1,9 @@
 # transcrimoi
 
-**Version 0.5.0 — préversion autonome, sous Apache 2.0.**
+**Version publique 0.5.0 — paquets autonomes, sous Apache 2.0.**
+[Dernière version](https://github.com/PUD-GA/transcrimoi/releases/latest) ·
 [Notes de version](CHANGELOG.md) · [Documentation](docs/README.md) ·
-[Releases](https://github.com/PUD-GA/transcrimoi/releases)
+[Toutes les releases](https://github.com/PUD-GA/transcrimoi/releases)
 
 ## Télécharger l’application
 
