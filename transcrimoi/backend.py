@@ -45,9 +45,13 @@ class Backend:
     def asr_command(self, audio: Path, threads: int) -> list[str]:
         return [str(self.cli), "transcribe", "--model", str(self.asr_model), "--input", str(audio),
                 "--decoder", "tdt", "--json", "--threads", str(threads), "--vad",
-                "--vad-model", str(self.vad_model), "--vad-max-seg", "30"]
+                "--vad-model", str(self.vad_model), "--vad-max-seg", "30", *self._progress_args()]
 
     def diarization_command(self, audio: Path) -> list[str]:
         # Le mode model = 21,12 s avec cache continu, pas de faible latence.
         # Ce CLI ne propose pas --threads ; son défaut natif est conservé.
-        return [str(self.diarize), str(self.diar_model), str(audio), "--stream", "model"]
+        return [str(self.diarize), str(self.diar_model), str(audio), "--stream", "model", *self._progress_args()]
+
+    def _progress_args(self) -> list[str]:
+        # Les anciens runtimes restent utilisables, sans jauge détaillée.
+        return ["--progress"] if self.provenance.get("build", {}).get("progress_protocol") == 1 else []

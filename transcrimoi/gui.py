@@ -167,6 +167,8 @@ class MainWindow(QMainWindow):
         self._work: Path | None = None
         self._suggested_source: Path | None = None
         self._error = ""
+        self._active_phase: str | None = None
+        self._segments_decoded = 0
         self.setWindowTitle("Transcrimoi")
         self.resize(740, 470)
         self.setAcceptDrops(True)
@@ -242,10 +244,27 @@ class MainWindow(QMainWindow):
         self.start_button.clicked.connect(self.start)
         self.cancel_button.clicked.connect(self.cancel)
         self.progress = QProgressBar()
-        self.progress.setTextVisible(False)
-        self.progress.setRange(0, 1)
+        self.progress.setAccessibleName("Avancée du traitement")
+        self.progress.setToolTip(
+            "Étapes terminées, et non durée restante : la transcription et la distinction "
+            "des locuteurs peuvent être longues. Les étapes réutilisées comptent aussi.")
+        self.progress.setFormat("%v / %m étapes terminées")
+        self.progress.setMaximumHeight(20)
+        self.progress.setRange(0, len(PHASES))
         self.progress.setValue(0)
         layout.addWidget(self.progress)
+        self.phase_detail = QLabel("")
+        self.phase_detail.setWordWrap(True)
+        self.phase_detail.setTextFormat(Qt.TextFormat.PlainText)
+        self.phase_detail.setVisible(False)
+        layout.addWidget(self.phase_detail)
+        self.phase_progress = QProgressBar()
+        self.phase_progress.setAccessibleName("Avancée de l’étape en cours")
+        self.phase_progress.setToolTip("Audio ou segments effectivement traités, pas une estimation du temps restant.")
+        self.phase_progress.setTextVisible(False)
+        self.phase_progress.setMaximumHeight(8)
+        self.phase_progress.setVisible(False)
+        layout.addWidget(self.phase_progress)
         self.status = QLabel("Prêt. Choisissez le format de restitution.")
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
@@ -359,17 +378,83 @@ class MainWindow(QMainWindow):
                         self.output_button, self.start_button, self.format_combo):
             control.setEnabled(not busy)
         self.cancel_button.setEnabled(busy)
-        self.progress.setRange(0, 0 if busy else 1)
-        if not busy:
+        if busy:
             self.progress.setValue(0)
+            self._active_phase = None
+            self._clear_phase_progress()
+        elif self.phase_progress.maximum() == 0:
+            # Une étape arrêtée ne doit plus sembler travailler indéfiniment.
+            self.phase_progress.setRange(0, 1000)
+            self.phase_progress.setValue(0)
+
+    def _clear_phase_progress(self) -> None:
+        self._segments_decoded = 0
+        self.phase_detail.clear()
+        self.phase_detail.setVisible(False)
+        self.phase_progress.setRange(0, 1000)
+        self.phase_progress.setValue(0)
+        self.phase_progress.setVisible(False)
+
+    def _show_phase_progress(self, event: dict) -> None:
+        phase, stage = event.get("phase"), event.get("stage")
+        if phase != self._active_phase or phase not in ("asr", "diarization"):
+            return
+        done, total = event["completed"], event["total"]
+        fraction = None
+        if stage == "loading":
+            detail = "Chargement du modèle…"
+        elif phase == "asr" and stage == "vad":
+            detail = "Détection des passages parlés…"
+        elif phase == "asr" and stage in ("encoding", "decoding"):
+            if stage == "decoding":
+                self._segments_decoded = max(self._segments_decoded, done)
+            if total == 0:
+                detail = "Aucun segment à transcrire."
+                fraction = 1.0
+            elif stage == "encoding":
+                detail = f"Encodage : {done} / {total} segments — {self._segments_decoded} transcrits"
+                fraction = self._segments_decoded / total
+            else:
+                detail = f"Transcription : {self._segments_decoded} / {total} segments transcrits"
+                fraction = self._segments_decoded / total
+        elif phase == "diarization" and stage == "diarization":
+            def timestamp(seconds: float) -> str:
+                minutes, seconds = divmod(int(seconds), 60)
+                hours, minutes = divmod(minutes, 60)
+                return f"{hours:02}:{minutes:02}:{seconds:02}" if hours else f"{minutes:02}:{seconds:02}"
+            detail = f"Audio analysé : {timestamp(done)} / {timestamp(total)}"
+            fraction = done / total if total else 1.0
+        else:
+            return
+        if fraction is None:
+            self.phase_progress.setRange(0, 0)
+        else:
+            previous = self.phase_progress.value() if self.phase_progress.maximum() else 0
+            self.phase_progress.setRange(0, 1000)
+            self.phase_progress.setValue(max(previous, min(1000, int(fraction * 1000))))
+        self.phase_detail.setText(detail)
+        self.phase_detail.setVisible(True)
+        self.phase_progress.setVisible(True)
 
     def on_event(self, event: dict) -> None:
         if "work" in event:
             self._work = Path(event["work"])
         if self.worker is not None and self.worker.cancel.is_set():
             return
-        phase = PHASES.get(event.get("phase"))
+        if event.get("status") == "progress":
+            self._show_phase_progress(event)
+            return
+        phase_id = event.get("phase")
+        phase = PHASES.get(phase_id)
         if phase:
+            self._active_phase = phase_id
+            self._clear_phase_progress()
+            # Le démarrage d’une phase confirme la fin des précédentes, même si
+            # elles n’émettent pas d’événement « completed » (vérifications).
+            completed = tuple(PHASES).index(phase_id)
+            if event.get("status") in ("completed", "reused"):
+                completed += 1
+            self.progress.setValue(max(self.progress.value(), completed))
             suffix = " — étape réutilisée" if event.get("status") == "reused" else "…"
             self.status.setText(phase + suffix)
 
@@ -396,14 +481,16 @@ class MainWindow(QMainWindow):
         self.timer.stop()
         self.update_elapsed()
         self._set_busy(False)
+        self._active_phase = None
         outcome = self._outcome
         if outcome.get("work"):
             self._work = Path(outcome["work"])
         self.logs_button.setEnabled(self._work is not None and self._work.is_dir())
         if outcome.get("status") == "completed":
+            self._clear_phase_progress()
             self._result = Path(outcome["output"])
             self.result_button.setEnabled(True)
-            self.progress.setValue(1)
+            self.progress.setValue(self.progress.maximum())
             if outcome["cues"]:
                 message = f"Terminé : {outcome['cues']} segments. "
                 if outcome.get("output_format", DEFAULT_FORMAT) == DEFAULT_FORMAT:

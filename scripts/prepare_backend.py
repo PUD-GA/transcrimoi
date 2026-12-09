@@ -59,8 +59,20 @@ def apply_ggml_patches(source: Path) -> None:
     patches = sorted((source / "third_party/ggml-patches").glob("*.patch"))
     if not patches:
         raise FileNotFoundError("Série de correctifs GGML absente du runtime figé")
+    apply_patches(ggml, patches, label="GGML")
+
+
+def apply_native_patches(source: Path) -> None:
+    """Instrumentation locale, optionnelle à l’exécution, du runtime figé."""
+    patches = sorted((ROOT / "scripts/patches").glob("*.patch"))
+    if not patches:
+        raise FileNotFoundError("Correctifs de progression natifs absents")
+    apply_patches(source, patches, label="natif")
+
+
+def apply_patches(source: Path, patches: list[Path], *, label: str) -> None:
     for patch in patches:
-        command = ["git", "-C", str(ggml), "apply"]
+        command = ["git", "-C", str(source), "apply"]
         reverse = subprocess.run([*command, "--check", "--reverse", str(patch.resolve())],
                                  capture_output=True)
         if reverse.returncode == 0:
@@ -68,7 +80,7 @@ def apply_ggml_patches(source: Path) -> None:
             continue
         forward = subprocess.run([*command, "--check", str(patch.resolve())], capture_output=True)
         if forward.returncode:
-            raise RuntimeError(f"Correctif GGML incompatible : {patch.name}\n"
+            raise RuntimeError(f"Correctif {label} incompatible : {patch.name}\n"
                                + forward.stderr.decode("utf-8", errors="replace"))
         subprocess.run([*command, str(patch.resolve())], check=True)
         print(f"Correctif appliqué : {patch.name}", flush=True)
@@ -106,6 +118,7 @@ def main() -> None:
             raise ValueError("Référence GGML inattendue")
         # Ne pas laisser CMake choisir accidentellement le Bash de WSL sous Windows.
         apply_ggml_patches(source)
+        apply_native_patches(source)
         options = [f"-D{k}={v}" for k, v in lock["native"]["cmake_options"].items()]
         run("cmake", "-S", str(source), "-B", str(ROOT / "build/native"), *options)
         targets = ["parakeet-cli", "diarize", "test_sas_merge", "test_vad_segmenter"]
@@ -117,6 +130,9 @@ def main() -> None:
             "schema_version": 1,
             "native_commit": lock["native"]["commit"],
             "ggml_commit": ggml_head,
+            "progress_protocol": 1,
+            "native_patch_diff_sha256": hashlib.sha256(subprocess.check_output(
+                ["git", "-C", str(source), "diff", "--binary", "--", "src", "examples/cli"])).hexdigest(),
             "ggml_patch_diff_sha256": hashlib.sha256(subprocess.check_output(
                 ["git", "-C", str(source / "third_party/ggml"), "diff", "--binary"])).hexdigest(),
             "cmake_options": lock["native"]["cmake_options"],

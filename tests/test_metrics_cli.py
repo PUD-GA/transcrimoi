@@ -67,6 +67,28 @@ class CliTests(unittest.TestCase):
             self.assertIn("2 marqueur(s) <unk> omis de l’export", out.getvalue())
             self.assertIn(str(work / "result.json"), out.getvalue())
 
+    def test_detailed_progress_is_json_only_without_spamming_human_logs(self):
+        measure = {"schema_version": 1, "phase": "asr", "status": "progress",
+                   "stage": "decoding", "completed": 16, "total": 32}
+        with tempfile.TemporaryDirectory() as tmp:
+            for json_events in (False, True):
+                with self.subTest(json_events=json_events):
+                    out, err = io.StringIO(), io.StringIO()
+                    with patch("transcrimoi.__main__.Backend.verified"), patch("transcrimoi.__main__.Job") as job:
+                        def run(*args, **kwargs):
+                            job.call_args.kwargs["event"](measure)
+                            return {"cues": [], "unknown_words": 0, "omitted_token_count": 0}
+                        job.return_value.run.side_effect = run
+                        argv = ["transcribe", "source.wav", "-o", str(Path(tmp) / "out.srt"),
+                                "--work-dir", str(Path(tmp) / "work")]
+                        with redirect_stdout(out), redirect_stderr(err):
+                            self.assertEqual(main(argv + (["--json-events"] if json_events else [])), 0)
+                    self.assertNotIn("progress", err.getvalue())
+                    if json_events:
+                        self.assertIn(measure, [json.loads(line) for line in out.getvalue().splitlines()])
+                    else:
+                        self.assertNotIn("progress", out.getvalue())
+
     def test_export_saved_result_needs_no_backend_or_job(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, output = Path(tmp) / "result.json", Path(tmp) / "result.tsv"

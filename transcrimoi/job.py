@@ -158,15 +158,23 @@ class Job:
                     finally:
                         partial.unlink(missing_ok=True)
 
+                def report_progress(name: str, value: dict) -> None:
+                    self.check_cancel()
+                    allowed = ("loading", "vad", "encoding", "decoding") if name == "asr" else ("loading", "diarization")
+                    if value["stage"] in allowed:
+                        self.emit(name, "progress", **value)
+
                 audio = work / "audio.wav"
                 duration = phase("audio", audio, convert, wav_duration)
                 words = phase("asr", work / "asr.json",
                               lambda path: run_process(self.backend.asr_command(audio, self.threads), path,
-                                                       work / "asr.log", self.cancel),
+                                                       work / "asr.log", self.cancel,
+                                                       progress=lambda value: report_progress("asr", value)),
                               lambda path: parse_asr(read_json(path), duration))
                 turns = phase("diarization", work / "diarization.json",
                               lambda path: run_process(self.backend.diarization_command(audio), path,
-                                                       work / "diarization.log", self.cancel),
+                                                       work / "diarization.log", self.cancel,
+                                                       progress=lambda value: report_progress("diarization", value)),
                               lambda path: parse_diarization(read_json(path), duration))
                 self.check_cancel()
                 self.emit("assignment", "started")

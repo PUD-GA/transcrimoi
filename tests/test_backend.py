@@ -37,8 +37,21 @@ class BackendTests(unittest.TestCase):
         command = backend.asr_command(self.root / "audio été.wav", 4)
         self.assertIn("--json", command)
         self.assertIn("--vad-model", command)
+        self.assertNotIn("--progress", command)
         self.assertNotIn(str(backend.diar_model), command)
         self.assertEqual(backend.diarization_command(self.root / "audio.wav")[-2:], ["--stream", "model"])
+
+    def test_progress_is_requested_only_for_a_known_protocol(self):
+        path = self.root / "build/backend.json"
+        manifest = json.loads(path.read_text())
+        for protocol, expected in ((1, True), (2, False), (None, False)):
+            with self.subTest(protocol=protocol):
+                manifest["progress_protocol"] = protocol
+                write_json(path, manifest)
+                backend = Backend.verified(self.root)
+                for command in (backend.asr_command(self.root / "audio.wav", 4),
+                                backend.diarization_command(self.root / "audio.wav")):
+                    self.assertEqual("--progress" in command, expected)
 
     def test_relative_binary_paths_are_resolved_from_root(self):
         path = self.root / "build/backend.json"

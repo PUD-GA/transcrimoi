@@ -25,7 +25,8 @@ Une seule fenêtre Qt (`transcrimoi/gui.py`) :
 
 - choix ou dépôt d’un seul média audio/vidéo ;
 - choix du format de sortie, destination adaptée proposée à côté du média et nom libre si le document existe ;
-- bouton Transcrire, étape en cours, indicateur indéterminé et temps écoulé ;
+- bouton Transcrire, étape en cours, petite barre indiquant les étapes terminées sur sept et temps écoulé ;
+- jauge détaillée pendant la transcription (encodage et segments transcrits) et la distinction des locuteurs (durée analysée) ;
 - Annuler, puis reprise des phases compatibles en relançant le même média ;
 - accès au dossier du résultat, aux journaux et aux détails d’une erreur ;
 - message explicite si aucune parole n’a été détectée.
@@ -39,6 +40,14 @@ annule les processus puis attend leur arrêt sans bloquer la boucle graphique.
 La fenêtre lance le contrôleur existant dans un thread Qt. FFmpeg, l’ASR et la
 diarisation restent des processus natifs séparés ; le noyau n’importe pas Qt.
 Les événements remontent par signaux, sans accès aux widgets depuis le thread de travail.
+La barre avance aux changements et fins d’étapes, y compris les étapes réutilisées ;
+elle ne représente pas une estimation du temps restant. En cas d’annulation ou d’erreur,
+elle conserve l’avancée atteinte et repart de zéro au lancement suivant.
+Les moteurs recompilés transmettent aussi des mesures structurées pendant les deux
+étapes longues. La jauge détaillée compte les segments décodés ou les secondes audio
+analysées ; le texte distingue l’encodage préalable. Les anciens moteurs fonctionnent
+sans ces mesures, avec la seule progression globale. Voir le
+[protocole natif et ses limites](progression-traitement.md).
 Les binaires sont vérifiés par SHA-256 avant chaque tâche. Pour les modèles, une
 vérification SHA-256 réussie est mémorisée à côté du fichier : les tâches suivantes
 contrôlent sa présence, sa taille, ses dates et son identité sans relire son contenu.

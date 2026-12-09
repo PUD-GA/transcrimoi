@@ -14,6 +14,7 @@ import wave
 
 from transcrimoi.exports import FORMATS, render_export
 from transcrimoi.schema import Cue
+from transcrimoi.progress import PREFIX
 
 HAS_QT = importlib.util.find_spec("PySide6") is not None
 if HAS_QT:
@@ -40,10 +41,21 @@ class FakeBackend:
         if self.mode in ("unknown", "all_unknown"):
             words.append({"w": "<unk>", "start": .6, "end": .8})
         result = {"text": text, "words": words}
-        return [sys.executable, "-c", f"print({json.dumps(result)!r})"]
+        return [sys.executable, "-c", self.progress_script("asr") + f"print({json.dumps(result)!r})"]
 
     def diarization_command(self, audio):
-        return [sys.executable, "-c", 'print(\'{"speakers":8,"segments":[{"speaker":0,"start":0,"end":1}]}\')']
+        return [sys.executable, "-c", self.progress_script("diarization") +
+                'print(\'{"speakers":8,"segments":[{"speaker":0,"start":0,"end":1}]}\')']
+
+    def progress_script(self, phase):
+        if self.mode != "progress":
+            return ""
+        measures = ([("loading", 0, 1), ("vad", 0, 1), ("encoding", 1, 2),
+                     ("decoding", 0, 2), ("decoding", 2, 2)] if phase == "asr" else
+                    [("loading", 0, 1), ("diarization", .5, 1), ("diarization", 1, 1)])
+        lines = b"".join(PREFIX + json.dumps({"stage": stage, "completed": done, "total": total}).encode() + b"\n"
+                         for stage, done, total in measures)
+        return f"import sys; sys.stderr.buffer.write({lines!r}); sys.stderr.flush(); "
 
 
 @unittest.skipUnless(HAS_QT and shutil.which("ffmpeg"), "Installer .[gui] et FFmpeg")
@@ -103,6 +115,120 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(self.window.start_button.isEnabled())
         self.assertFalse(self.window.cancel_button.isEnabled())
         self.assertFalse(self.window.result_button.isEnabled())
+        self.assertEqual(self.window.progress.maximum(), 7)
+        self.assertEqual(self.window.progress.value(), 0)
+        self.assertEqual(self.window.progress.text(), "0 / 7 étapes terminées")
+        self.assertFalse(self.window.phase_progress.isVisible())
+
+    def test_progress_follows_completed_and_reused_phases_without_regressing(self):
+        events = [
+            ({"phase": "backend_verification", "status": "started"}, 0),
+            ({"phase": "verification", "status": "started"}, 1),
+            ({"phase": "verification", "status": "started"}, 1),
+            ({"phase": "audio", "status": "started"}, 2),
+            ({"phase": "audio", "status": "completed"}, 3),
+            ({"phase": "asr", "status": "started"}, 3),
+            ({"phase": "asr", "status": "reused"}, 4),
+            ({"phase": "audio", "status": "completed"}, 4),
+            ({"phase": "diarization", "status": "reused"}, 5),
+            ({"phase": "assignment", "status": "started"}, 5),
+            ({"phase": "assignment", "status": "completed"}, 6),
+            ({"phase": "export", "status": "started"}, 6),
+            ({"phase": "export", "status": "completed"}, 7),
+            ({"phase": "job", "status": "completed"}, 7),
+        ]
+        for event, expected in events:
+            with self.subTest(event=event):
+                self.window.on_event(event)
+                self.assertEqual(self.window.progress.value(), expected)
+                self.assertEqual(self.window.progress.maximum(), 7)
+
+    def test_progress_is_preserved_when_stopping_and_reset_when_starting(self):
+        self.window.on_event({"phase": "asr", "status": "started"})
+        self.window._set_busy(False)
+        self.assertEqual(self.window.progress.value(), 3)
+        self.window._set_busy(True)
+        self.assertEqual(self.window.progress.value(), 0)
+        self.assertEqual(self.window.progress.maximum(), 7)
+
+    def test_detailed_progress_distinguishes_encoding_and_decoding(self):
+        self.window.on_event({"phase": "asr", "status": "started"})
+        def measure(stage, done, total):
+            self.window.on_event({"phase": "asr", "status": "progress", "stage": stage,
+                                  "completed": done, "total": total})
+        measure("loading", 0, 1)
+        self.assertIn("Chargement", self.window.phase_detail.text())
+        self.assertEqual(self.window.phase_progress.maximum(), 0)
+        measure("vad", 0, 1)
+        self.assertIn("Détection", self.window.phase_detail.text())
+        measure("encoding", 16, 120)
+        self.assertIn("16 / 120", self.window.phase_detail.text())
+        self.assertIn("0 transcrits", self.window.phase_detail.text())
+        self.assertEqual(self.window.phase_progress.value(), 0)
+        measure("decoding", 16, 120)
+        fraction = self.window.phase_progress.value()
+        self.assertEqual(fraction, 133)
+        measure("encoding", 17, 120)
+        self.assertIn("16 transcrits", self.window.phase_detail.text())
+        self.assertEqual(self.window.phase_progress.value(), fraction)
+        self.assertEqual(self.window.progress.value(), 3)
+        self.window.on_event({"phase": "asr", "status": "completed"})
+        self.assertFalse(self.window.phase_detail.isVisible())
+        self.assertFalse(self.window.phase_progress.isVisible())
+        self.assertEqual(self.window.progress.value(), 4)
+
+    def test_diarization_progress_uses_analyzed_audio_time_and_ignores_stale_events(self):
+        self.window.on_event({"phase": "diarization", "status": "started"})
+        self.window.on_event({"phase": "diarization", "status": "progress", "stage": "diarization",
+                              "completed": 750, "total": 2100})
+        self.assertEqual(self.window.phase_detail.text(), "Audio analysé : 12:30 / 35:00")
+        self.assertEqual(self.window.phase_progress.value(), 357)
+        self.assertEqual(self.window.progress.value(), 4)
+        self.window.on_event({"phase": "asr", "status": "progress", "stage": "decoding",
+                              "completed": 1, "total": 1})
+        self.assertEqual(self.window.phase_progress.value(), 357)
+        self.window.on_event({"phase": "assignment", "status": "started"})
+        self.assertFalse(self.window.phase_progress.isVisible())
+        self.window.on_event({"phase": "diarization", "status": "progress", "stage": "diarization",
+                              "completed": 1000, "total": 2100})
+        self.assertFalse(self.window.phase_progress.isVisible())
+
+    def test_empty_audio_progress_and_new_job_reset(self):
+        self.window.on_event({"phase": "asr", "status": "started"})
+        self.window.on_event({"phase": "asr", "status": "progress", "stage": "decoding",
+                              "completed": 0, "total": 0})
+        self.assertIn("Aucun segment", self.window.phase_detail.text())
+        self.assertEqual(self.window.phase_progress.value(), 1000)
+        self.window._set_busy(True)
+        self.assertFalse(self.window.phase_progress.isVisible())
+        self.assertEqual(self.window.phase_progress.value(), 0)
+        self.assertEqual(self.window._segments_decoded, 0)
+
+    def test_native_progress_reaches_widgets_through_worker_signals(self):
+        self.backend.mode = "progress"
+        snapshots = []
+        original = self.window.on_event
+        def record(event):
+            original(event)
+            if event.get("status") == "progress":
+                snapshots.append((event["phase"], event["stage"], self.window.progress.value(),
+                                  self.window.phase_progress.value(), self.window.phase_detail.text(),
+                                  self.window.phase_progress.isVisible()))
+        self.window.on_event = record
+        result = self.start_and_wait()
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(len(snapshots), 8)
+        self.assertTrue(all(s[-1] for s in snapshots))
+        encoded = next(s for s in snapshots if s[1] == "encoding")
+        self.assertEqual(encoded[2:4], (3, 0))
+        self.assertIn("1 / 2", encoded[4])
+        decoded = [s for s in snapshots if s[1] == "decoding"][-1]
+        self.assertEqual(decoded[2:4], (3, 1000))
+        self.assertIn("2 / 2 segments transcrits", decoded[4])
+        diar = [s for s in snapshots if s[1] == "diarization"][-1]
+        self.assertEqual(diar[2:4], (4, 1000))
+        self.assertFalse(self.window.phase_progress.isVisible())
+        self.assertEqual(self.window.progress.value(), 7)
 
     def test_success_unicode_path_and_open_result(self):
         result = self.start_and_wait()
@@ -114,6 +240,8 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(self.window.start_button.isEnabled())
         self.assertFalse(self.window.cancel_button.isEnabled())
         self.assertIn("SonalPi2", self.window.status.text())
+        self.assertEqual(self.window.progress.value(), 7)
+        self.assertEqual(self.window.progress.text(), "7 / 7 étapes terminées")
         with patch("transcrimoi.gui.QDesktopServices.openUrl", return_value=True) as opener:
             self.window.open_result()
             self.assertEqual(Path(opener.call_args.args[0].toLocalFile()), output.parent)
@@ -328,11 +456,27 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(self.window._error, message)
         self.assertTrue(self.window.details_button.isVisible())
 
+    def test_native_failure_preserves_last_detailed_measure(self):
+        for stage, done, total, expected in (("decoding", 2, 10, 200), ("loading", 0, 1, 0)):
+            with self.subTest(stage=stage):
+                line = PREFIX + json.dumps({"stage": stage, "completed": done, "total": total}).encode() + b"\n"
+                command = [sys.executable, "-c", f"import sys; sys.stderr.buffer.write({line!r}); sys.exit(2)"]
+                with patch.object(self.backend, "asr_command", return_value=command):
+                    result = self.start_and_wait()
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(self.window.progress.value(), 3)
+                self.assertEqual(self.window.phase_progress.value(), expected)
+                self.assertEqual(self.window.phase_progress.maximum(), 1000)
+                self.assertIn("2 / 10" if stage == "decoding" else "Chargement", self.window.phase_detail.text())
+                self.assertTrue(self.window.phase_progress.isVisible())
+                self.assertIsNone(self.window._active_phase)
+
     def test_native_error_exposes_logs(self):
         self.backend.mode = "failure"
         result = self.start_and_wait()
         self.assertEqual(result["status"], "failed")
         self.assertIn("Journal", self.window.status.text())
+        self.assertEqual(self.window.progress.value(), 3)
         self.assertTrue(self.window.logs_button.isEnabled())
         self.assertFalse(self.source.with_suffix(".srt").exists())
 
@@ -371,12 +515,21 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(self.window.format_combo.isEnabled())
         # Ne pas annuler avant le démarrage de la phase ASR.
         self.wait_for(lambda: self.window.status.text().startswith("Transcription"))
+        self.assertEqual(self.window.progress.value(), 3)
         original_worker = self.window.worker
         self.window.start()  # Un second clic ne lance pas une deuxième tâche.
         self.assertIs(self.window.worker, original_worker)
+        self.window.on_event({"phase": "asr", "status": "progress", "stage": "decoding",
+                              "completed": 2, "total": 10})
         QTest.mouseClick(self.window.cancel_button, Qt.MouseButton.LeftButton)
+        # Un événement déjà en attente ne doit pas faire avancer la barre après Annuler.
+        self.window.on_event({"phase": "asr", "status": "completed"})
+        self.assertEqual(self.window.progress.value(), 3)
         self.wait_for(lambda: self.window.worker is None)
         self.assertEqual(self.outcomes[-1]["status"], "cancelled")
+        self.assertEqual(self.window.progress.value(), 3)
+        self.assertEqual(self.window.phase_progress.value(), 200)
+        self.assertIn("2 / 10", self.window.phase_detail.text())
         work = Path(self.outcomes[-1]["work"])
         state = json.loads((work / "state.json").read_text(encoding="utf-8"))
         self.assertEqual(set(state["completed"]), {"audio"})

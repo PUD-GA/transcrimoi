@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         def event(value: dict) -> None:
             if args.json_events:
                 print(json.dumps(value, ensure_ascii=False), flush=True)
-            else:
+            elif value.get("status") != "progress":
                 print(f"{value['phase']} : {value['status']}", file=sys.stderr, flush=True)
         event({"schema_version": 1, "phase": "backend_verification", "status": "started"})
         backend = Backend.verified(args.project_root.resolve())

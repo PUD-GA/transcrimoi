@@ -183,7 +183,20 @@ L’interface choisit automatiquement une nouvelle identité de travail.
 
 Choisir ou déposer un média, choisir le **Format de sortie**, sa destination et cliquer **Transcrire**.
 La destination proposée évite les fichiers existants ; la fenêtre ne permet pas de les écraser.
-L’étape en cours et le temps écoulé sont affichés, sans pourcentage fictif.
+Une petite barre affiche le nombre d’étapes terminées sur sept, à côté de l’étape en cours
+et du temps écoulé. Elle avance aussi lors de la réutilisation d’une étape validée.
+Pendant les étapes longues, une seconde petite jauge précise l’avancée :
+- transcription : segments encodés et segments réellement transcrits (décodage par groupes de 16 maximum) ;
+- distinction des locuteurs : durée audio effectivement analysée par rapport à la durée totale.
+
+La jauge de transcription ne compte comme terminés que les segments décodés, pas ceux
+simplement encodés. Le chargement du modèle et la détection initiale des passages parlés
+restent animés sans pourcentage. Ces mesures ne sont pas une estimation du temps restant.
+
+Les anciens moteurs restent utilisables avec la seule barre des sept étapes. Pour activer
+la progression détaillée sur une installation développeur existante, recompiler sans
+retélécharger les modèles : `python scripts/prepare_backend.py --jobs 4`.
+Voir le [protocole et la validation de la progression](docs/progression-traitement.md).
 
 **Annuler** conserve les phases validées. Relancer le même média réutilise les phases
 compatibles ; une phase native interrompue repart du début. Les checkpoints/journaux
@@ -260,7 +273,7 @@ python -m transcrimoi transcribe chemin/entretien.mp3 \
 ```
 
 - `--format` : `sonal-srt` (défaut), `txt`, `speaker-txt`, `speaker-tsv`, `timed-txt`, `nvivo`, `elan`, `vtt` ou `srt`.
-- `--json-events` : événements par étape, format inclus dans l’événement final d’export.
+- `--json-events` : événements par étape et progression détaillée si le moteur la prend en charge ; format inclus dans l’événement final d’export.
 - `Ctrl+C` : annulation, phases validées conservées.
 - Même média, configuration et dossier de travail : reprise des phases compatibles.
 - Un changement de modèle, version, source ou paramètres demande un nouveau dossier de travail.

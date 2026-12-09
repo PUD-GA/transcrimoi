@@ -1,0 +1,272 @@
+diff --git a/examples/cli/diarize.cpp b/examples/cli/diarize.cpp
+index 2b9a327..1199ccf 100644
+--- a/examples/cli/diarize.cpp
++++ b/examples/cli/diarize.cpp
+@@ -15,7 +15,7 @@
+ #include <string>
+ #include <vector>
+ 
+-static int diarize_stream(parakeet_ctx* ctx, const char* wav, int latency) {
++static int diarize_stream(parakeet_ctx* ctx, const char* wav, int latency, bool progress) {
+     pk::Audio audio;
+     if (!pk::load_audio_16k_mono(wav, audio)) {
+         std::fprintf(stderr, "cannot read %s\n", wav);
+@@ -28,6 +28,17 @@ static int diarize_stream(parakeet_ctx* ctx, const char* wav, int latency) {
+     }
+     std::vector<parakeet_diar_segment> all;
+     const int n = (int)audio.samples.size();
++    float reported_time = -1.0f;
++    auto report = [&]() {
++        if (!progress) return;
++        const float done = parakeet_capi_diarize_stream_time(s);
++        if (done == reported_time) return;
++        reported_time = done;
++        std::fprintf(stderr, "TRANSCRIMOI_PROGRESS {\"stage\":\"diarization\",\"completed\":%.6f,\"total\":%.6f}\n",
++                     std::min((double)done, n / 16000.0), n / 16000.0);
++        std::fflush(stderr);
++    };
++    report();
+     for (int lo = 0; lo < n || lo == 0; lo += 1600) {
+         const int len = std::min(1600, n - lo);
+         parakeet_diar_segment* segs = nullptr;
+@@ -40,6 +51,7 @@ static int diarize_stream(parakeet_ctx* ctx, const char* wav, int latency) {
+         }
+         all.insert(all.end(), segs, segs + ns);
+         parakeet_capi_free_diar_segments(segs);
++        report();
+         if (lo + len >= n) break;
+     }
+     parakeet_capi_diarize_stream_free(s);
+@@ -56,15 +68,19 @@ static int diarize_stream(parakeet_ctx* ctx, const char* wav, int latency) {
+ 
+ int main(int argc, char** argv) {
+     if (argc < 3) {
+-        std::fprintf(stderr, "usage: %s <gguf> <wav> [--stream [model|low|very_low|ultra_low]]\n", argv[0]);
++        std::fprintf(stderr, "usage: %s <gguf> <wav> [--stream [model|low|very_low|ultra_low]] [--progress]\n", argv[0]);
+         return 1;
+     }
++    bool progress = false;
++    for (int i = 3; i < argc; ++i)
++        if (std::strcmp(argv[i], "--progress") == 0) progress = true;
+     std::string component;
+     for (int i = 3; i + 1 < argc; ++i)
+         if (std::strcmp(argv[i], "--component") == 0) { component = argv[i + 1]; break; }
+     const bool stream = argc > 3 && std::strcmp(argv[3], "--stream") == 0;
+     int latency = PARAKEET_DIAR_LATENCY_MODEL;
+-    if (stream && argc > 4 && std::strcmp(argv[4], "--component") != 0) {
++    if (stream && argc > 4 && std::strcmp(argv[4], "--component") != 0 &&
++        std::strcmp(argv[4], "--progress") != 0) {
+         const char* names[] = {"model", "low", "very_low", "ultra_low"};
+         latency = -1;
+         for (int i = 0; i < 4; ++i)
+@@ -87,6 +103,10 @@ int main(int argc, char** argv) {
+             return 1;
+         }
+     }
++    if (progress) {
++        std::fprintf(stderr, "TRANSCRIMOI_PROGRESS {\"stage\":\"loading\",\"completed\":0,\"total\":1}\n");
++        std::fflush(stderr);
++    }
+     parakeet_ctx* ctx = component.empty() ? parakeet_capi_load(argv[1])
+                                           : parakeet_capi_load_component(argv[1], component.c_str());
+     if (!ctx) {
+@@ -100,7 +120,7 @@ int main(int argc, char** argv) {
+     }
+     int rc = 0;
+     if (stream) {
+-        rc = diarize_stream(ctx, argv[2], latency);
++        rc = diarize_stream(ctx, argv[2], latency, progress);
+     } else {
+         char* json = parakeet_capi_diarize_path(ctx, argv[2]);
+         if (!json) {
+diff --git a/examples/cli/main.cpp b/examples/cli/main.cpp
+index 8746f2a..82be2ba 100644
+--- a/examples/cli/main.cpp
++++ b/examples/cli/main.cpp
+@@ -529,7 +529,17 @@ struct VadOverrides {
+ static int cmd_transcribe_vad(const std::string& model, const std::string& input, pk::Decoder dec,
+                               const std::string& lang, bool timestamps, bool json,
+                               const VadOverrides& ov, const std::string& vad_model,
+-                              const std::string& vad_component, const pk::WordFilter& wf) {
++                              const std::string& vad_component, const pk::WordFilter& wf,
++                              bool report_progress) {
++    pk::Model::ProgressFn progress;
++    if (report_progress) {
++        progress = [](const char* stage, size_t completed, size_t total) {
++            std::fprintf(stderr, "TRANSCRIMOI_PROGRESS {\"stage\":\"%s\",\"completed\":%zu,\"total\":%zu}\n",
++                         stage, completed, total);
++            std::fflush(stderr);
++        };
++        progress("loading", 0, 1);
++    }
+     pk::Audio audio;
+     if (!load_audio_arg_16k_mono(input, audio)) {
+         std::fprintf(stderr, "parakeet-cli: failed to load audio %s\n", input.c_str());
+@@ -576,7 +586,7 @@ static int cmd_transcribe_vad(const std::string& model, const std::string& input
+         const pk::Model::VadProbabilityFn* ext = silero ? &fn : nullptr;
+         if (json || timestamps) {
+             pk::Transcription tr =
+-                m->transcribe_pcm_vad_with_timestamps(audio.samples, audio.sample_rate, dec, lang, opts, ext, wf);
++                m->transcribe_pcm_vad_with_timestamps(audio.samples, audio.sample_rate, dec, lang, opts, ext, wf, progress);
+             if (json) {
+                 std::printf("%s\n", pk::transcription_to_json(tr, model_frame_sec(*m)).c_str());
+             } else {
+@@ -604,6 +614,7 @@ static int cmd_transcribe(int argc, char** argv) {
+     bool timestamps = false;
+     bool json = false;
+     bool vad = false;
++    bool report_progress = false;
+     StreamWindowArgs stream_win;
+     std::string vad_model, vad_component, component;
+     VadOverrides vad_ov;
+@@ -652,6 +663,8 @@ static int cmd_transcribe(int argc, char** argv) {
+             nbest = std::atoi(argv[++i]);
+         } else if (std::strcmp(argv[i], "--no-score-norm") == 0) {
+             score_norm = false;
++        } else if (std::strcmp(argv[i], "--progress") == 0) {
++            report_progress = true;
+         } else if (std::strcmp(argv[i], "--vad") == 0) {
+             vad = true;
+         } else if (std::strcmp(argv[i], "--component") == 0 && i + 1 < argc) {
+@@ -694,7 +707,7 @@ static int cmd_transcribe(int argc, char** argv) {
+         std::fprintf(stderr,
+             "usage: parakeet-cli transcribe --model <m.gguf> --input <wav|-> "
+             "[--decoder ctc|tdt] [--lang <locale>] [--stream] [--timestamps] "
+-            "[--threads N] [--json] "
++            "[--threads N] [--json] [--progress] "
+             "[--component NAME] "
+             "[--vad [--vad-model <silero.gguf>] [--vad-component NAME] [--vad-threshold F=0.5] [--vad-min-pause SEC] "
+             "[--vad-min-speech SEC] [--vad-max-seg SEC=30] [--vad-trim SEC=0.3] [--vad-run-gate P=0]] "
+@@ -760,7 +773,8 @@ static int cmd_transcribe(int argc, char** argv) {
+             std::fprintf(stderr, "parakeet-cli: --vad works with greedy decoding only\n");
+             return 2;
+         }
+-        return cmd_transcribe_vad(model, input, dec, lang, timestamps, json, vad_ov, vad_model, vad_component, word_filter);
++        return cmd_transcribe_vad(model, input, dec, lang, timestamps, json, vad_ov, vad_model, vad_component,
++                                  word_filter, report_progress);
+     }
+     if (word_filter.active() && (beam_size != 0 || nbest != 0)) {
+         std::fprintf(stderr, "parakeet-cli: the word filter works with greedy decoding only\n");
+diff --git a/src/model.cpp b/src/model.cpp
+index 8cb8660..e95642d 100644
+--- a/src/model.cpp
++++ b/src/model.cpp
+@@ -497,23 +497,30 @@ Transcription Model::transcribe_pcm_vad_with_timestamps(const std::vector<float>
+                                                         Decoder decoder, const std::string& target_lang,
+                                                         const SegmenterOpts& opts,
+                                                         const VadProbabilityFn* external_vad,
+-                                                        const WordFilter& filter) const {
++                                                        const WordFilter& filter,
++                                                        const ProgressFn& progress) const {
+     PoolLease lease(pool_snapshot());
+     if (!external_vad && !loader_.config().vad.present) throw std::runtime_error("model has no VAD head");
+     const std::vector<float> pcm16k =
+         sample_rate == 16000 ? pcm : resample_linear(pcm, sample_rate, 16000);
+     if ((double)pcm16k.size() / 16000.0 <= opts.max_seg_sec) {
++        if (progress) progress("decoding", 0, 1);
+         Transcription t = transcribe_with_timestamps(pcm16k, 16000, decoder, target_lang);
+         apply_word_filter(t, filter);
++        if (progress) progress("decoding", 1, 1);
+         return t;
+     }
++    if (progress) progress("vad", 0, 1);
+     const std::vector<Slice> slices = vad_slices(*this, pcm16k, opts, external_vad);
+     Transcription all;
+     if (filter.active()) all.dropped_words = 0;
+-    if (slices.empty()) return all;  // no speech found
++    if (slices.empty()) {
++        if (progress) progress("decoding", 0, 0);
++        return all;  // no speech found
++    }
+     std::vector<const std::vector<float>*> pcms;
+     for (const Slice& s : slices) pcms.push_back(&s.pcm);
+-    std::vector<Transcription> parts = transcribe_16k_grouped(pcms, decoder, target_lang, true);
++    std::vector<Transcription> parts = transcribe_16k_grouped(pcms, decoder, target_lang, true, progress);
+     for (size_t i = 0; i < slices.size(); ++i) {
+         const Slice& s = slices[i];
+         Transcription& t = parts[i];
+@@ -760,7 +767,8 @@ constexpr size_t kVadDecodeGroup = 16;
+ 
+ std::vector<Transcription> Model::transcribe_16k_grouped(
+         const std::vector<const std::vector<float>*>& pcms16k, Decoder decoder,
+-        const std::string& target_lang, bool with_timestamps) const {
++        const std::string& target_lang, bool with_timestamps,
++        const ProgressFn& progress) const {
+     PoolLease lease(pool_snapshot());
+     const ParakeetConfig& cfg = loader_.config();
+     const int prompt_index = resolve_prompt_index(target_lang);
+@@ -770,12 +778,17 @@ std::vector<Transcription> Model::transcribe_16k_grouped(
+         || (decoder == Decoder::kDefault && arch_prefers_tdt(cfg.arch));
+ 
+     std::vector<Transcription> outs(pcms16k.size());
++    if (progress) progress("encoding", 0, pcms16k.size());
+     for (size_t g0 = 0; g0 < pcms16k.size(); g0 += kVadDecodeGroup) {
+         const size_t g1 = std::min(pcms16k.size(), g0 + kVadDecodeGroup);
+         // Encode one by one, exactly as the single clip path does.
+         std::vector<EncodedAudio> enc;
+         enc.reserve(g1 - g0);
+-        for (size_t i = g0; i < g1; ++i) enc.push_back(encode_16k(loader_, *pcms16k[i], prompt_index));
++        for (size_t i = g0; i < g1; ++i) {
++            enc.push_back(encode_16k(loader_, *pcms16k[i], prompt_index));
++            if (progress) progress("encoding", i + 1, pcms16k.size());
++        }
++        if (progress) progress("decoding", g0, pcms16k.size());
+         if (!use_tdt) {  // CTC: no autoregressive decode to batch
+             for (size_t i = g0; i < g1; ++i) {
+                 const EncodedAudio& e = enc[i - g0];
+@@ -786,6 +799,7 @@ std::vector<Transcription> Model::transcribe_16k_grouped(
+                     outs[i].text = decode_enc_out(loader_, nullptr, nullptr, e.channels_first,
+                                                   e.d_model, e.frames, false);
+             }
++            if (progress) progress("decoding", g1, pcms16k.size());
+             continue;
+         }
+         std::vector<std::vector<float>> chans;
+@@ -811,6 +825,7 @@ std::vector<Transcription> Model::transcribe_16k_grouped(
+                 r.tokens = std::move(toks[k]);
+             }
+         }
++        if (progress) progress("decoding", g1, pcms16k.size());
+     }
+     return outs;
+ }
+diff --git a/src/model.hpp b/src/model.hpp
+index 6a5317b..2d803f5 100644
+--- a/src/model.hpp
++++ b/src/model.hpp
+@@ -8,6 +8,7 @@
+ #include "vad_head.hpp"
+ #include "vad_segmenter.hpp"
+ 
++#include <cstddef>
+ #include <functional>
+ #include <memory>
+ #include <mutex>
+@@ -175,12 +176,16 @@ public:
+                                    const SegmenterOpts& opts = SegmenterOpts(),
+                                    const VadProbabilityFn* external_vad = nullptr,
+                                    const WordFilter& filter = WordFilter()) const;
++    // Optional observation only: counts are segments, except loading/VAD (0/1).
++    // Encoding a segment is not the same as finishing its grouped decode.
++    using ProgressFn = std::function<void(const char* stage, size_t completed, size_t total)>;
+     Transcription transcribe_pcm_vad_with_timestamps(
+         const std::vector<float>& pcm, int sample_rate,
+         Decoder decoder = Decoder::kDefault, const std::string& target_lang = "",
+         const SegmenterOpts& opts = SegmenterOpts(),
+         const VadProbabilityFn* external_vad = nullptr,
+-        const WordFilter& filter = WordFilter()) const;
++        const WordFilter& filter = WordFilter(),
++        const ProgressFn& progress = ProgressFn()) const;
+ 
+     // The underlying loaded GGUF. Exposed so the streaming C-API can build a
+     // pk::StreamingSession (and a MelFrontend) over the same load-once model.
+@@ -236,7 +241,8 @@ private:
+     // `text`. Frame and time offsets are the caller's job.
+     std::vector<Transcription> transcribe_16k_grouped(
+         const std::vector<const std::vector<float>*>& pcms16k, Decoder decoder,
+-        const std::string& target_lang, bool with_timestamps) const;
++        const std::string& target_lang, bool with_timestamps,
++        const ProgressFn& progress = ProgressFn()) const;
+ 
+     std::vector<NBestTranscription> transcribe_16k_nbest(
+         const std::vector<float>& pcm16k, int beam_size, int nbest,

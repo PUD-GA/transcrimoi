@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts.prepare_backend import apply_ggml_patches, download, download_locked_models, find_binary
+from scripts.prepare_backend import apply_ggml_patches, apply_native_patches, download, download_locked_models, find_binary
 from transcrimoi.model_verification import verify_model
 from transcrimoi.storage import sha256_file
 
@@ -37,6 +37,34 @@ class PatchTests(unittest.TestCase):
             path.write_bytes(b"incompatible\n")
             with self.assertRaisesRegex(RuntimeError, "incompatible"):
                 apply_ggml_patches(source)
+
+    def test_native_patches_are_required_idempotent_and_reject_incompatible_sources(self):
+        with tempfile.TemporaryDirectory(prefix="natif été ") as tmp:
+            root = Path(tmp)
+            source, patches = root / "source", root / "scripts/patches"
+            source.mkdir()
+            patches.mkdir(parents=True)
+            def git(*args):
+                return subprocess.run(["git", "-C", str(source), *args], check=True, capture_output=True).stdout
+            git("init")
+            git("config", "core.autocrlf", "false")
+            path = source / "example.cpp"
+            path.write_bytes(b"original\n")
+            git("add", "example.cpp")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture")
+            path.write_bytes(b"instrumented\n")
+            diff = git("diff", "--binary")
+            git("checkout", "--", "example.cpp")
+            with patch("scripts.prepare_backend.ROOT", root):
+                with self.assertRaises(FileNotFoundError):
+                    apply_native_patches(source)
+                (patches / "0001-progress.patch").write_bytes(diff)
+                apply_native_patches(source)
+                apply_native_patches(source)
+                self.assertEqual(path.read_bytes(), b"instrumented\n")
+                path.write_bytes(b"incompatible\n")
+                with self.assertRaisesRegex(RuntimeError, "natif incompatible"):
+                    apply_native_patches(source)
 
 
 class DownloadLayoutTests(unittest.TestCase):

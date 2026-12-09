@@ -14,6 +14,7 @@ from transcrimoi.exports import FORMATS, render_export
 from transcrimoi.job import Job, work_lock
 from transcrimoi.schema import Cue
 from transcrimoi.process import Cancelled, ProcessError, run_process
+from transcrimoi.progress import PREFIX
 from transcrimoi.srt import parse_srt
 
 
@@ -23,6 +24,62 @@ class ProcessTests(unittest.TestCase):
             out, err = Path(tmp) / "sortie.json", Path(tmp) / "erreur.log"
             run_process([sys.executable, "-c", "print('été')"], out, err)
             self.assertEqual(out.read_text().strip(), "été")
+
+    def test_live_progress_and_final_drain_preserve_native_outputs(self):
+        with tempfile.TemporaryDirectory(prefix="progression été ") as tmp:
+            out, err, ack = (Path(tmp) / name for name in ("out", "err", "ack"))
+            first = PREFIX + b'{"stage":"encoding","completed":1,"total":2}\n'
+            last = PREFIX + b'{"stage":"decoding","completed":2,"total":2}'
+            noise = b"native diagnostic\n" + b"x" * 100000 + b"\n"
+            code = ("import sys,time; from pathlib import Path; "
+                    f"sys.stderr.buffer.write({first[:15]!r}); sys.stderr.flush(); time.sleep(.15); "
+                    f"sys.stderr.buffer.write({first[15:]!r}); sys.stderr.flush(); "
+                    "deadline=time.monotonic()+5\n"
+                    f"while not Path({str(ack)!r}).exists():\n"
+                    " if time.monotonic()>deadline: raise SystemExit(3)\n"
+                    " time.sleep(.01)\n"
+                    f"sys.stderr.buffer.write(b'native diagnostic\\n'+b'x'*100000+b'\\n'+{last!r}); sys.stderr.flush()\n"
+                    "print('{\"text\":\"été\"}')")
+            events = []
+            def report(event):
+                events.append(event)
+                self.assertFalse(out.exists())  # JSON publié seulement à la fin.
+                ack.touch()
+            run_process([sys.executable, "-c", code], out, err, progress=report)
+            self.assertEqual([e["stage"] for e in events], ["encoding", "decoding"])
+            self.assertEqual(err.read_bytes(), first + noise + last)
+            self.assertEqual(json.loads(out.read_text()), {"text": "été"})
+
+    def test_progress_can_cancel_a_running_process(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            cancel = threading.Event()
+            line = PREFIX + b'{"stage":"encoding","completed":1,"total":2}\n'
+            code = (f"import sys,time; sys.stderr.buffer.write({line!r}); "
+                    "sys.stderr.flush(); time.sleep(60)")
+            events = []
+            def report(event):
+                events.append(event)
+                cancel.set()
+            start = time.monotonic()
+            with self.assertRaises(Cancelled):
+                run_process([sys.executable, "-c", code], out, err, cancel, progress=report)
+            self.assertLess(time.monotonic() - start, 5)
+            self.assertEqual(len(events), 1)
+            self.assertFalse(out.exists())
+            self.assertFalse(out.with_name("out.part").exists())
+            self.assertEqual(err.read_bytes(), line)
+
+    def test_progress_is_drained_on_failure_without_publishing_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            line = PREFIX + b'{"stage":"loading","completed":0,"total":1}\n'
+            code = f"import sys; sys.stderr.buffer.write({line!r}); sys.exit(2)"
+            events = []
+            with self.assertRaises(ProcessError):
+                run_process([sys.executable, "-c", code], out, err, progress=events.append)
+            self.assertEqual(events[0]["stage"], "loading")
+            self.assertFalse(out.exists())
 
     def test_failure_does_not_publish_output(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -129,6 +186,36 @@ class JobTests(unittest.TestCase):
         self.assertEqual([c.speaker for c in cues], [1, 0])
         self.events.clear()
         self.job.run(self.source, self.root / "autre.srt", self.work)
+        self.assertEqual([e["phase"] for e in self.events if e["status"] == "reused"],
+                         ["audio", "asr", "diarization"])
+
+    def test_progress_is_relayed_without_changing_results_or_reuse(self):
+        baseline = self.job.run(self.source, self.output, self.work)
+        baseline_output = self.output.read_bytes()
+        asr = (self.work / "asr.json").read_bytes()
+        diar = (self.work / "diarization.json").read_bytes()
+        def command(output, stage):
+            # Le stade de l’autre moteur et les lignes malformées sont ignorés.
+            lines = [PREFIX + b'{broken}\n']
+            for name in ("loading", stage, "diarization" if stage == "decoding" else "decoding"):
+                lines.append(PREFIX + json.dumps({"stage": name, "completed": 1, "total": 1}).encode() + b"\n")
+            return [sys.executable, "-c", "import sys; "
+                    f"sys.stderr.buffer.write({b''.join(lines)!r}); sys.stdout.buffer.write({output!r})"]
+        work = self.root / "progress-work"
+        output = self.root / "progress.srt"
+        self.events.clear()
+        with patch.object(self.backend, "asr_command", return_value=command(asr, "decoding")), \
+                patch.object(self.backend, "diarization_command", return_value=command(diar, "diarization")):
+            result = self.job.run(self.source, output, work)
+        self.assertEqual(result, baseline)
+        self.assertEqual(output.read_bytes(), baseline_output)
+        measures = [e for e in self.events if e["status"] == "progress"]
+        self.assertEqual([(e["phase"], e["stage"]) for e in measures],
+                         [("asr", "loading"), ("asr", "decoding"),
+                          ("diarization", "loading"), ("diarization", "diarization")])
+        self.events.clear()
+        self.job.run(self.source, self.root / "resumed.srt", work)
+        self.assertFalse(any(e["status"] == "progress" for e in self.events))
         self.assertEqual([e["phase"] for e in self.events if e["status"] == "reused"],
                          ["audio", "asr", "diarization"])
 
