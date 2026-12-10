@@ -1,0 +1,104 @@
+name: Remplacer le paquet Windows d'une release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release existante dont le ZIP Windows sera remplacé (sans déplacer le tag)"
+        required: true
+        default: "v0.5.0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repair-windows-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: windows
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier la release à réparer
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          from scripts.publish_release import validate_release_tag
+          tag = os.environ['RELEASE_TAG']
+          validate_release_tag(tag)
+          release = json.loads(subprocess.check_output(['gh', 'release', 'view', tag, '--json', 'isDraft'], text=True))
+          if release['isDraft']:
+              raise SystemExit('Une release publique existante est requise')
+          PY
+      - name: Installer FFmpeg et les outils
+        run: |
+          choco install ffmpeg --no-progress -y
+          python -m pip install -e ".[gui,package]"
+      - name: Tests unitaires
+        run: python tests/tools/run_unit_tests.py
+      - name: Compiler le moteur et vérifier les modèles
+        run: python scripts/prepare_backend.py --download-models --jobs 3
+      - name: Construire et tester le paquet autonome
+        run: python scripts/build_desktop.py
+      - name: Conserver le diagnostic en interne
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-repair-diagnostics
+          path: |
+            build/desktop/self-test/
+            build/desktop/self-test.log
+            dist/desktop/*-self-test.json
+          if-no-files-found: ignore
+      - name: Remplacer uniquement le ZIP Windows et son empreinte
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from transcrimoi import __version__
+          from transcrimoi.storage import read_json, sha256_file
+          tag = os.environ['RELEASE_TAG']
+          base = f'transcrimoi-preview-{__version__}-windows-x86_64'
+          directory = Path('dist/desktop')
+          archive = directory / f'{base}.zip'
+          checksum = directory / f'{base}.zip.sha256.json'
+          report = read_json(directory / f'{base}-self-test.json')
+          if (report.get('status') != 'completed' or report.get('frozen') is not True
+                  or report.get('icon_loaded') is not True or report.get('application') != __version__
+                  or report.get('progress_protocol') != 1):
+              raise SystemExit('Diagnostic autonome invalide ; release inchangée')
+          manifest = read_json(checksum)
+          if (manifest.get('file') != archive.name or manifest.get('bytes') != archive.stat().st_size
+                  or manifest.get('sha256') != sha256_file(archive)):
+              raise SystemExit('Empreinte invalide ; release inchangée')
+          subprocess.run(['gh', 'release', 'upload', tag, str(archive), str(checksum), '--clobber'], check=True)
+          # Les diagnostics restent dans Actions ; ne pas toucher aux autres archives.
+          release = json.loads(subprocess.check_output(['gh', 'release', 'view', tag, '--json', 'body,assets'], text=True))
+          for asset in release['assets']:
+              if asset['name'].endswith('-self-test.json'):
+                  subprocess.run(['gh', 'release', 'delete-asset', tag, asset['name'], '--yes'], check=True)
+          body = release['body'].replace(
+              'Chaque archive est accompagnée de sa taille et de son SHA-256 (`.sha256.json`) et du\nrapport de diagnostic embarqué (`-self-test.json`).',
+              'Chaque archive est accompagnée de sa taille et de son SHA-256 (`.sha256.json`).\nLes rapports de diagnostic sont conservés dans les artefacts internes de CI.')
+          body += (f'\n\nCorrectif du paquet Windows : reconstruit et testé depuis le commit '
+                   f'`{os.environ["GITHUB_SHA"]}` pour corriger le chargement de Qt/shiboken6. '
+                   'Le tag et les paquets Linux/macOS sont inchangés.\n')
+          Path('repair-notes.md').write_text(body, encoding='utf-8')
+          subprocess.run(['gh', 'release', 'edit', tag, '--notes-file', 'repair-notes.md'], check=True)
+          PY

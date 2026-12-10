@@ -30,19 +30,30 @@ sont les archives finales : ZIP Windows compressé, `.app.zip` macOS créé avec
 pour préserver liens et permissions, et `.tar.gz` Linux. **Une seule extraction est
 nécessaire sur chaque plateforme.** Ne pas télécharger les archives « Source code ».
 
-Les tailles, SHA-256 et rapports de diagnostic sont joints séparément. Le job de Release
-vérifie les trois archives et leurs empreintes avant tout envoi. Le tag est `v<version>`
+Les tailles et SHA-256 sont joints séparément ; les rapports de diagnostic restent
+internes aux artefacts Actions. Le job de Release vérifie les trois archives, leurs
+empreintes et leurs diagnostics avant tout envoi. Le tag est `v<version>`
 (par exemple `v0.5.0`), sur le commit testé. Le tag poussé est accepté uniquement s’il
 correspond à ce commit ; aucun tag ni aucune Release n’est déplacé ou écrasé.
 Les anciens tags `preview-v…-<exécution>-<tentative>` sont conservés comme historique.
 Les pièces jointes de Release n’expirent pas après sept jours.
 
 En mode manuel, le brouillon permet une vérification avant publication depuis **Releases**.
-En mode tag, les neuf fichiers sont d’abord téléversés dans un brouillon ; celui-ci est
+En mode tag, les six fichiers publics sont d’abord téléversés dans un brouillon ; celui-ci est
 rendu public uniquement après réussite complète. Cela ne résout ni les réserves de licence,
 ni la signature/notarisation, ni la qualification. Suivre la
 [procédure de release](release.md), en particulier l’audit des composants tiers et les
 vérifications qui doivent précéder la publication.
+
+### Réparation exceptionnelle du paquet Windows
+
+Le workflow manuel `repair-windows-release.yml` reconstruit Windows depuis le commit
+sélectionné, exécute les tests et le diagnostic autonome, puis remplace uniquement le
+ZIP Windows et son empreinte sur la release existante. Il ne déplace pas le tag et ne
+modifie pas les archives Linux/macOS. Le commit du correctif est ajouté aux notes.
+Les rapports `self-test` sont retirés des pièces jointes publiques et conservés dans
+Actions. Ce remplacement est réservé aux corrections explicitement autorisées ; la
+publication normale continue de refuser l’écrasement d’une release existante.
 
 ## Artefacts Actions : secours et rapports
 

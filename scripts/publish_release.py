@@ -26,7 +26,9 @@ def output(*args: str) -> str:
 def publish_release(directory: Path, notes: Path, commit: str, *, tag: str,
                     existing_tag: bool = False, publish: bool = False) -> None:
     validate_release_tag(tag)
-    validate_assets(directory)
+    archives = validate_assets(directory)
+    public_assets = [path for archive in archives
+                     for path in (archive, directory / f"{archive.name}.sha256.json")]
     if not notes.is_file() or not notes.read_text(encoding="utf-8").strip():
         raise ValueError("Notes de release absentes ou vides")
     if not re.fullmatch(r"[0-9a-f]{40}", commit) or output("git", "rev-parse", "HEAD") != commit:
@@ -42,8 +44,8 @@ def publish_release(directory: Path, notes: Path, commit: str, *, tag: str,
     if probe.returncode == 0:
         raise ValueError("La Release existe déjà ; aucun écrasement automatique")
 
-    # Toujours téléverser les neuf fichiers dans un brouillon avant de le rendre public.
-    args = ["gh", "release", "create", tag, *[str(path) for path in sorted(directory.iterdir())],
+    # Valider les diagnostics en interne, mais ne publier que les archives et empreintes.
+    args = ["gh", "release", "create", tag, *[str(path) for path in sorted(public_assets)],
             "--target", commit, "--title", f"transcrimoi {__version__} — préversion",
             "--draft", "--prerelease", "--notes-file", str(notes)]
     if existing_tag:

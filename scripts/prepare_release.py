@@ -106,8 +106,8 @@ archives « Source code » ni les artefacts de rapports Actions. Une seule extra
 
 Python, FFmpeg et les modèles sont embarqués. Aucun compte ni téléchargement de modèle
 supplémentaire n'est nécessaire pour transcrire. Les bibliothèques système restent requises.
-Chaque archive est accompagnée de sa taille et de son SHA-256 (`.sha256.json`) et du
-rapport de diagnostic embarqué (`-self-test.json`).
+Chaque archive est accompagnée de sa taille et de son SHA-256 (`.sha256.json`).
+Les rapports de diagnostic sont conservés dans les artefacts internes de CI.
 """
 
 

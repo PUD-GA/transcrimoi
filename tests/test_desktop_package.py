@@ -64,12 +64,19 @@ class PackageTests(unittest.TestCase):
             write_json(stage / "backend.lock.json", {"models": {}})
             analysis = Mock(return_value=SimpleNamespace(pure=[], scripts=[], binaries=[], datas=[]))
             bundle = Mock()
+            shiboken_libraries = [("/runtime/shiboken6.dll", "shiboken6")]
+            collect_libraries = Mock(return_value=shiboken_libraries)
             with patch.object(sys, "platform", "darwin"), \
+                    patch.dict(sys.modules, {"PyInstaller.utils.hooks": SimpleNamespace(
+                        collect_dynamic_libs=collect_libraries)}), \
                     patch.dict(os.environ, {"TRANSCRIMOI_PACKAGE_STAGE": str(stage)}):
                 runpy.run_path(str(root / "scripts/transcrimoi.spec"), init_globals={
                     "SPECPATH": str(root / "scripts"), "Analysis": analysis,
                     "PYZ": Mock(), "EXE": Mock(), "COLLECT": Mock(), "BUNDLE": bundle,
                 })
+            collect_libraries.assert_called_once_with("shiboken6")
+            self.assertEqual(analysis.call_args.kwargs["binaries"], shiboken_libraries)
+            self.assertEqual(analysis.call_args.kwargs["module_collection_mode"]["shiboken6"], "pyz+py")
             self.assertEqual(bundle.call_args.kwargs["version"], __version__)
             self.assertEqual(bundle.call_args.kwargs["icon"], str(root / "icones/transcrimoi.icns"))
             self.assertIn((str(root / "transcrimoi/assets/transcrimoi.png"), "transcrimoi/assets"),

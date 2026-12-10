@@ -60,14 +60,17 @@ class PublishReleaseTests(unittest.TestCase):
     def publish(self, **kwargs):
         publish_release(self.assets, self.notes, self.commit, tag=self.tag, **kwargs)
 
-    def test_manual_mode_only_creates_a_draft_with_all_assets(self):
+    def test_manual_mode_creates_a_draft_without_internal_reports(self):
         self.publish()
         create = next(args for args in self.commands if args[:3] == ["gh", "release", "create"])
         self.assertIn("--draft", create)
         self.assertIn("--prerelease", create)
         self.assertNotIn("--verify-tag", create)
         for path in self.assets.iterdir():
-            self.assertIn(str(path), create)
+            if path.name.endswith("-self-test.json"):
+                self.assertNotIn(str(path), create)
+            else:
+                self.assertIn(str(path), create)
         self.assertFalse(any(args[:3] == ["gh", "release", "edit"] for args in self.commands))
 
     def test_tag_publication_verifies_commit_and_uploads_before_publishing(self):
@@ -108,6 +111,12 @@ class PublishReleaseTests(unittest.TestCase):
         next(self.assets.glob("*.zip")).unlink()
         with self.assertRaisesRegex(ValueError, "absent"):
             self.publish(existing_tag=True, publish=True)
+        self.assertEqual(self.commands, [])
+
+    def test_missing_internal_report_prevents_publication(self):
+        next(self.assets.glob("*-self-test.json")).unlink()
+        with self.assertRaisesRegex(ValueError, "absent"):
+            self.publish()
         self.assertEqual(self.commands, [])
 
     def test_tag_and_checkout_must_match_the_release(self):

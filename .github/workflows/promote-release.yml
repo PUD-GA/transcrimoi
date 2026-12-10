@@ -67,9 +67,9 @@ jobs:
           expected = set()
           for platform, suffix in (('windows-x86_64', '.zip'), ('macos-arm64', '.app.zip'), ('linux-x86_64', '.tar.gz')):
               base = f'transcrimoi-preview-{version}-{platform}'
-              expected.update((base + suffix, base + suffix + '.sha256.json', base + '-self-test.json'))
+              expected.update((base + suffix, base + suffix + '.sha256.json'))
           if {a['name'] for a in release['assets']} != expected or len(release['assets']) != len(expected):
-              raise SystemExit('Les neuf pièces jointes attendues ne sont pas présentes')
+              raise SystemExit('Les six pièces jointes attendues ne sont pas présentes')
           if any(a['state'] != 'uploaded' or a['size'] <= 0 for a in release['assets']):
               raise SystemExit('Une pièce jointe est vide ou incomplète')
 
@@ -85,5 +85,5 @@ jobs:
               raise SystemExit('Le statut Latest n’a pas été confirmé')
           if updated['body'] != release['body'] or fingerprint(updated) != fingerprint(release):
               raise SystemExit('Les notes ou les pièces jointes ont changé pendant la promotion')
-          print(f"Latest confirmé : {updated['html_url']} ; notes et neuf pièces jointes inchangées.")
+          print(f"Latest confirmé : {updated['html_url']} ; notes et six pièces jointes inchangées.")
           PY
