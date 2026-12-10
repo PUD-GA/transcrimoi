@@ -6,7 +6,8 @@ from pathlib import Path
 import signal
 import subprocess
 import threading
-from typing import Callable
+import time
+from typing import Callable, TypeVar
 
 from .progress import ProgressReader
 
@@ -43,6 +44,27 @@ def stop_tree(process: subprocess.Popen) -> None:
     process.wait()
 
 
+_T = TypeVar("_T")
+
+
+def _retry_file_operation(operation: Callable[[], _T],
+                          cancel: threading.Event | None = None) -> _T:
+    """Tolérer brièvement les violations de partage Windows, pas les autres erreurs."""
+    for attempt in range(21):
+        if cancel is not None and cancel.is_set():
+            raise Cancelled("Traitement annulé")
+        try:
+            return operation()
+        except OSError as error:
+            if getattr(error, "winerror", None) not in (32, 33) or attempt == 20:
+                raise
+        if cancel is not None:
+            if cancel.wait(0.1):
+                raise Cancelled("Traitement annulé")
+        else:
+            time.sleep(0.1)
+
+
 def run_process(args: list[str], stdout: Path, stderr: Path, cancel: threading.Event | None = None,
                 *, progress: Callable[[dict], None] | None = None) -> None:
     stdout.parent.mkdir(parents=True, exist_ok=True)
@@ -52,7 +74,8 @@ def run_process(args: list[str], stdout: Path, stderr: Path, cancel: threading.E
     try:
         if cancel is not None and cancel.is_set():
             raise Cancelled("Traitement annulé")
-        with partial.open("wb") as out, stderr.open("wb") as err, stderr.open("rb") as log:
+        with _retry_file_operation(lambda: partial.open("wb"), cancel) as out, \
+                stderr.open("wb") as err, stderr.open("rb") as log:
             process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                        start_new_session=os.name == "posix",
                                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
@@ -86,10 +109,17 @@ def run_process(args: list[str], stdout: Path, stderr: Path, cancel: threading.E
                 stream.seek(max(0, stderr.stat().st_size - 4000))
                 detail = stream.read().decode("utf-8", errors="replace").strip()
             raise ProcessError(f"{Path(args[0]).name} a échoué (code {code}). Journal : {stderr}\n{detail}")
-        os.replace(partial, stdout)
+        _retry_file_operation(lambda: os.replace(partial, stdout), cancel)
     except BaseException:
         if process is not None:
             stop_tree(process)
         raise
     finally:
-        partial.unlink(missing_ok=True)
+        try:
+            _retry_file_operation(lambda: partial.unlink(missing_ok=True))
+        except OSError as error:
+            # Un fichier encore verrouillé peut rester en .part. Ne pas masquer
+            # l'erreur du moteur (ou l'annulation) par celle du nettoyage.
+            # Seule une sortie publiée avec succès est réutilisable par le job.
+            if getattr(error, "winerror", None) not in (32, 33):
+                raise

@@ -65,6 +65,16 @@ jobs:
             build/desktop/self-test.log
             dist/desktop/*-self-test.json
           if-no-files-found: ignore
+      - name: Conserver le paquet testé pour un éventuel retour arrière
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-repair-package
+          path: |
+            dist/desktop/*.zip
+            dist/desktop/*.sha256.json
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
       - name: Remplacer uniquement le ZIP Windows et son empreinte
         shell: bash
         run: |
@@ -93,11 +103,14 @@ jobs:
           for asset in release['assets']:
               if asset['name'].endswith('-self-test.json'):
                   subprocess.run(['gh', 'release', 'delete-asset', tag, asset['name'], '--yes'], check=True)
-          body = release['body'].replace(
+          body = release['body'].replace('\r\n', '\n').replace(
               'Chaque archive est accompagnée de sa taille et de son SHA-256 (`.sha256.json`) et du\nrapport de diagnostic embarqué (`-self-test.json`).',
               'Chaque archive est accompagnée de sa taille et de son SHA-256 (`.sha256.json`).\nLes rapports de diagnostic sont conservés dans les artefacts internes de CI.')
+          body = body.replace(
+              'Paquet Windows : archive originale de la version 0.5.0 rétablie pour vérifier si l’erreur de chargement provenait d’une extraction incomplète. Attendre la fin complète de l’extraction avant de lancer `Transcrimoi.exe`. Le tag et les paquets Linux/macOS sont inchangés.',
+              '')
           body += (f'\n\nCorrectif du paquet Windows : reconstruit et testé depuis le commit '
-                   f'`{os.environ["GITHUB_SHA"]}` pour corriger le chargement de Qt/shiboken6. '
+                   f'`{os.environ["GITHUB_SHA"]}`. '
                    'Le tag et les paquets Linux/macOS sont inchangés.\n')
           Path('repair-notes.md').write_text(body, encoding='utf-8')
           subprocess.run(['gh', 'release', 'edit', tag, '--notes-file', 'repair-notes.md'], check=True)

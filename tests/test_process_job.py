@@ -8,17 +8,141 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from transcrimoi.exports import FORMATS, render_export
 from transcrimoi.job import Job, work_lock
 from transcrimoi.schema import Cue
-from transcrimoi.process import Cancelled, ProcessError, run_process
+from transcrimoi.process import Cancelled, ProcessError, _retry_file_operation, run_process
 from transcrimoi.progress import PREFIX
 from transcrimoi.srt import parse_srt
 
 
+def sharing_error(code=32):
+    error = PermissionError("Fichier utilisé par un autre processus")
+    error.winerror = code
+    return error
+
+
+class FileOperationRetryTests(unittest.TestCase):
+    def test_only_windows_sharing_and_lock_errors_are_retried(self):
+        for code in (32, 33):
+            with self.subTest(winerror=code):
+                operation = Mock(side_effect=[sharing_error(code), None])
+                with patch("transcrimoi.process.time.sleep") as sleep:
+                    _retry_file_operation(operation)
+                self.assertEqual(operation.call_count, 2)
+                sleep.assert_called_once_with(0.1)
+
+    def test_other_errors_are_not_retried(self):
+        error = PermissionError("Accès refusé")
+        error.winerror = 5
+        operation = Mock(side_effect=error)
+        with patch("transcrimoi.process.time.sleep") as sleep:
+            with self.assertRaises(PermissionError) as caught:
+                _retry_file_operation(operation)
+        self.assertIs(caught.exception, error)
+        operation.assert_called_once_with()
+        sleep.assert_not_called()
+
+    def test_persistent_lock_has_a_bounded_wait(self):
+        error = sharing_error()
+        operation = Mock(side_effect=error)
+        with patch("transcrimoi.process.time.sleep") as sleep:
+            with self.assertRaises(PermissionError) as caught:
+                _retry_file_operation(operation)
+        self.assertIs(caught.exception, error)
+        self.assertEqual(operation.call_count, 21)
+        self.assertEqual(sleep.call_count, 20)
+
+    def test_cancellation_interrupts_the_retry_wait(self):
+        cancel = threading.Event()
+        def locked():
+            cancel.set()
+            raise sharing_error()
+        operation = Mock(side_effect=locked)
+        with self.assertRaises(Cancelled):
+            _retry_file_operation(operation, cancel)
+        operation.assert_called_once_with()
+
+
 class ProcessTests(unittest.TestCase):
+    def test_transient_lock_on_existing_partial_allows_a_fresh_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            partial = out.with_name("out.part")
+            partial.write_text("sortie incomplète à ne pas réutiliser")
+            open_file = Path.open
+            attempts = 0
+            def temporarily_locked(path, *args, **kwargs):
+                nonlocal attempts
+                if path == partial and args == ("wb",):
+                    attempts += 1
+                    if attempts == 1:
+                        raise sharing_error()
+                return open_file(path, *args, **kwargs)
+            with patch("transcrimoi.process.Path.open", new=temporarily_locked), \
+                    patch("transcrimoi.process.time.sleep"):
+                run_process([sys.executable, "-c", "print('nouveau')"], out, err)
+            self.assertEqual(attempts, 2)
+            self.assertEqual(out.read_text().strip(), "nouveau")
+            self.assertFalse(partial.exists())
+
+    def test_transient_output_lock_does_not_discard_successful_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            replace = os.replace
+            attempts = 0
+            def temporarily_locked(source, destination):
+                nonlocal attempts
+                attempts += 1
+                if attempts == 1:
+                    raise sharing_error()
+                return replace(source, destination)
+            with patch("transcrimoi.process.os.replace", side_effect=temporarily_locked), \
+                    patch("transcrimoi.process.time.sleep"):
+                run_process([sys.executable, "-c", "print('validé')"], out, err)
+            self.assertEqual(attempts, 2)
+            self.assertEqual(out.read_text().strip(), "validé")
+            self.assertFalse(out.with_name("out.part").exists())
+
+    def test_locked_cleanup_preserves_engine_error_and_existing_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            out.write_text("ancien résultat valide")
+            with patch("transcrimoi.process.Path.unlink", side_effect=sharing_error()), \
+                    patch("transcrimoi.process.time.sleep"):
+                with self.assertRaisesRegex(ProcessError, "diagnostic moteur"):
+                    run_process([sys.executable, "-c",
+                                 "import sys; print('partiel'); sys.stderr.write('diagnostic moteur'); sys.exit(2)"],
+                                out, err)
+            self.assertEqual(out.read_text(), "ancien résultat valide")
+            self.assertTrue(out.with_name("out.part").exists())
+
+    def test_locked_cleanup_preserves_cancellation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            cancel = threading.Event()
+            cancel.set()
+            with patch("transcrimoi.process.Path.unlink", side_effect=sharing_error()), \
+                    patch("transcrimoi.process.time.sleep"):
+                with self.assertRaises(Cancelled):
+                    run_process([sys.executable, "-c", "print('unused')"], out, err, cancel)
+            self.assertFalse(out.exists())
+
+    def test_persistent_publish_lock_never_replaces_existing_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = Path(tmp) / "out", Path(tmp) / "err"
+            out.write_text("ancien résultat valide")
+            error = sharing_error()
+            with patch("transcrimoi.process.os.replace", side_effect=error), \
+                    patch("transcrimoi.process.time.sleep"):
+                with self.assertRaises(PermissionError) as caught:
+                    run_process([sys.executable, "-c", "print('nouveau')"], out, err)
+            self.assertIs(caught.exception, error)
+            self.assertEqual(out.read_text(), "ancien résultat valide")
+            self.assertFalse(out.with_name("out.part").exists())
+
     def test_unicode_output_and_path_with_spaces(self):
         with tempfile.TemporaryDirectory(prefix="essai été ") as tmp:
             out, err = Path(tmp) / "sortie.json", Path(tmp) / "erreur.log"

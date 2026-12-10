@@ -4,26 +4,19 @@ import os
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_dynamic_libs
-
 root = Path(SPECPATH).resolve().parent
 stage = Path(os.environ["TRANSCRIMOI_PACKAGE_STAGE"])
 lock = json.loads((stage / "backend.lock.json").read_text(encoding="utf-8"))
 a = Analysis(
     [str(root / "scripts/desktop_entry.py")],
     pathex=[str(root)],
-    binaries=[(str(path), "bin") for path in (stage / "bin").iterdir()]
-             + collect_dynamic_libs("shiboken6"),
+    binaries=[(str(path), "bin") for path in (stage / "bin").iterdir()],
     datas=[(str(stage / "backend.lock.json"), "."),
            (str(stage / "build/backend.json"), "build"),
            (str(stage / "notices"), "notices"),
            (str(root / "transcrimoi/assets/transcrimoi.png"), "transcrimoi/assets")]
           + [(str(stage / "models" / item["file"]), "models") for item in lock["models"].values()],
     excludes=["tests", "scripts", "torch", "moondream", "kestrel"],
-    # PySide6 checks for a physical sibling shiboken6 directory on Windows,
-    # even when its Python modules are importable from PYZ. Keep the package
-    # on disk as well, including when dependency scanning relocates its DLLs.
-    module_collection_mode={"shiboken6": "pyz+py"},
     noarchive=False,
 )
 pyz = PYZ(a.pure)
