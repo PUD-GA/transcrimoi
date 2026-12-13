@@ -6,13 +6,20 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from typing import Callable
 
 
-def sha256_file(path: Path) -> str:
+def sha256_file(path: Path, *, check: Callable[[], None] | None = None) -> str:
+    if check is not None:
+        check()
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
+            if check is not None:
+                check()
             digest.update(block)
+    if check is not None:
+        check()
     return digest.hexdigest()
 
 

@@ -18,6 +18,8 @@ def main() -> int:
     parser.add_argument("--source", type=Path, help="Sans cette option : trois secondes de silence synthétique")
     parser.add_argument("--output-dir", required=True, type=Path, help="Nouveau dossier pour rapport, SRT et captures")
     parser.add_argument("--project-root", default=ROOT, type=Path)
+    parser.add_argument("--engine-build", type=Path, help="Manifeste du moteur unifié expérimental")
+    parser.add_argument("--models-dir", type=Path)
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--preview-only", action="store_true", help="Afficher/capturer la fenêtre sans inférence")
     args = parser.parse_args()
@@ -38,7 +40,8 @@ def main() -> int:
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("transcrimoi")
     app.setQuitOnLastWindowClosed(False)
-    window = MainWindow(args.project_root, directory / "work")
+    window = MainWindow(args.project_root, directory / "work", engine_build=args.engine_build,
+                        models_dir=args.models_dir)
     window.set_source(source)
     window.output_edit.setText(str(directory / "resultat.srt"))
     window.show()
@@ -47,7 +50,8 @@ def main() -> int:
     report = {"platform": platform.platform(), "machine": platform.machine(),
               "python": platform.python_version(), "qt": qVersion(),
               "preview_only": args.preview_only, "synthetic_silence": args.source is None,
-              "source": str(source), "events": events}
+              "source": str(source), "events": events,
+              "runtime": "unified" if args.engine_build is not None else "legacy"}
     timed_out = False
 
     def completed(outcome):

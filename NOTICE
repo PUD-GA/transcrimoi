@@ -9,8 +9,8 @@ licenses. This notice does not relicense those components or replace their
 redistribution requirements. See docs/composants-tiers.md and the notices
 included in desktop distributions.
 
-Processing-progress patch
--------------------------
+Native integration and processing-progress patches
+--------------------------------------------------
 
 scripts/patches/0001-processing-progress.patch modifies parakeet.cpp at commit
 2eac2e77d9c7ef8899f7a86a46e693ac5ac1a5cd:
@@ -18,8 +18,12 @@ https://github.com/mudler/parakeet.cpp
 
 The local modifications add optional progress callbacks and structured stderr
 messages to the ASR and diarization paths, without changing audio segmentation
-or decoding groups. The patch also contains upstream context and code covered
-by the following notice:
+or decoding groups. scripts/patches/0002-unified-engine-target.patch adds an
+optional downstream build target. scripts/native/engine/main.cpp adapts the
+ASR/VAD and streaming diarization CLI orchestration from the same commit for
+an experimental one-process worker. The inference implementation remains in
+parakeet.cpp. These adaptations and patch context include code covered by the
+following notice:
 
 MIT License
 

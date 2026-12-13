@@ -126,6 +126,34 @@ class CliTests(unittest.TestCase):
             self.assertEqual(main(["transcribe", "absent.wav", "-o", "out.srt", "--work-dir", "work", "--format", "vtt"]), 1)
             backend.assert_not_called()
 
+    def test_unified_runtime_is_opt_in_and_never_falls_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            argv = ["transcribe", "source.wav", "-o", str(root / "out.srt"), "--work-dir", str(root / "work"),
+                    "--project-root", str(root), "--engine-build", str(root / "engine-build.json"),
+                    "--models-dir", str(root / "models-shared")]
+            with patch("transcrimoi.__main__.Backend.verified") as legacy, \
+                    patch("transcrimoi.__main__.UnifiedBackend.verified") as unified, \
+                    patch("transcrimoi.__main__.Job") as job:
+                job.return_value.run.return_value = {"cues": [], "unknown_words": 0, "omitted_token_count": 0}
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    self.assertEqual(main(argv), 0)
+                legacy.assert_not_called()
+                unified.assert_called_once_with(root, root / "engine-build.json", models_dir=root / "models-shared")
+                self.assertIs(job.call_args.args[0], unified.return_value)
+                unified.side_effect = ValueError("Build incompatible")
+                job.reset_mock()
+                with redirect_stderr(io.StringIO()):
+                    self.assertEqual(main(argv), 1)
+                legacy.assert_not_called()
+                job.assert_not_called()
+
+    def test_models_directory_requires_explicit_unified_runtime(self):
+        with patch("transcrimoi.__main__.Backend.verified") as legacy, redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["transcribe", "source.wav", "-o", "out.srt", "--work-dir", "work",
+                                   "--models-dir", "shared-models"]), 1)
+        legacy.assert_not_called()
+
     def test_existing_output_refused_before_backend_loading(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "existing.srt"

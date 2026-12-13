@@ -50,6 +50,46 @@ Voir les [conventions et commandes d’export](../docs/formats-export.md).
 Les exports locaux TXT/TSV sont ignorés par Git, à l’exception des noms de code/licence
 explicitement autorisés (`requirements*.txt`, `LICENSE*.txt`, `LICENCE*.txt`, `CMakeLists.txt`).
 
+## Moteur unifié expérimental
+
+`tests/test_engine_protocol.py` valide le protocole et ses lignes fragmentées sans
+modèle ni Qt. `tests/test_build_unified_engine.py` simule les outils de build pour
+vérifier les garde-fous et le manifeste ; ce ne sont pas des essais de compilation.
+
+Après compilation explicite via `python scripts/build_unified_engine.py`, définir
+`TRANSCRIMOI_TEST_ENGINE` avec le chemin absolu du binaire pour activer les tests
+natifs de requête/contrôle de `tests/test_native_engine.py`. Ajouter
+`TRANSCRIMOI_TEST_ENGINE_MODELS=1` pour les essais avec les vrais modèles verrouillés.
+Sans ces variables, les tests natifs optionnels sont ignorés.
+
+`tests/tools/probe_unified_engine.py` compare les anciens CLI et le moteur commun
+sur un WAV, avec validation avant ACK et comparaison des neuf exports. C’est un
+client de test, pas le futur contrôleur du produit. Consulter les
+[commandes, résultats et limites J2](../docs/rapports/moteur-unifie-j2.md).
+Les résultats restent sous `tests/runs/`, sans diffusion automatique.
+
+`tests/test_unified_backend.py` et `tests/test_unified_job.py` couvrent l’intégrité,
+la sélection explicite, les vrais checkpoints, les acquittements et l’annulation
+avec un worker d’inférence explicitement simulé. Les tests de fenêtre couvrent le
+même chemin avec de vrais threads Qt. `NativeEngineJobTests`, dans les tests natifs
+opt-in, utilise le véritable `Job` et les modèles réels : comparaison aux anciens
+CLI, reprise après panne/annulation et CLI complète avec imports Qt interdits.
+Voir l’[intégration J3 et ses limites](../docs/rapports/moteur-unifie-j3.md).
+
+## API CLI et client Node
+
+`tests/test_api_protocol.py` vérifie requêtes, contrôle, encodages et limites des
+canaux sans modèles. `tests/test_api.py` lance la vraie API et FFmpeg avec un backend
+explicitement simulé : progression en direct, annulation/reprise, déconnexion,
+backpressure et disparition de l’hôte. `tests/test_node_api_client.py` utilise
+l’adaptateur Node d’exemple, avec contrôle du résultat et de son SHA-256.
+
+Avec les variables natives ci-dessus, `NativeEngineJobTests` vérifie également
+l’API et l’exemple Node contre le vrai moteur et ses modèles, sans Qt. Les essais
+Node nécessitent Node 18+ ; ils sont ignorés si Node n’est pas disponible.
+Voir le [contrat API](../docs/api-cli.md) et les [résultats](../docs/rapports/api-cli-v1.md).
+Aucun de ces tests ne publie de release ni n’installe un module dans SonalPi.
+
 ## Tester une préversion autonome
 
 `tests/test_desktop_package.py` vérifie sans poids réels ni PyInstaller les emplacements

@@ -7,13 +7,14 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from transcrimoi.exports import FORMATS, render_export
 from transcrimoi.job import Job, work_lock
 from transcrimoi.schema import Cue
-from transcrimoi.process import Cancelled, ProcessError, _retry_file_operation, run_process
+from transcrimoi.process import Cancelled, ProcessError, _retry_file_operation, run_process, stop_tree
 from transcrimoi.progress import PREFIX
 from transcrimoi.srt import parse_srt
 
@@ -67,6 +68,19 @@ class FileOperationRetryTests(unittest.TestCase):
 
 
 class ProcessTests(unittest.TestCase):
+    def test_windows_taskkill_is_bounded_and_can_fall_back_to_direct_kill(self):
+        for error in (None, OSError("taskkill indisponible"), subprocess.TimeoutExpired("taskkill", 3)):
+            with self.subTest(error=error):
+                process = Mock(pid=123)
+                process.poll.return_value = None
+                with patch("transcrimoi.process.os", SimpleNamespace(name="nt")), \
+                        patch("transcrimoi.process.subprocess.CREATE_NO_WINDOW", 0, create=True), \
+                        patch("transcrimoi.process.subprocess.run", side_effect=error) as run:
+                    stop_tree(process)
+                self.assertEqual(run.call_args.kwargs["timeout"], 3)
+                process.kill.assert_called_once_with()
+                process.wait.assert_called_once_with()
+
     def test_transient_lock_on_existing_partial_allows_a_fresh_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             out, err = Path(tmp) / "out", Path(tmp) / "err"

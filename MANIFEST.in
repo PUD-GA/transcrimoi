@@ -5,8 +5,10 @@ recursive-include transcrimoi/assets *.png
 recursive-include docs *.md
 recursive-include .github/workflows *.yml
 recursive-include scripts *.py *.spec *.patch
+recursive-include scripts/native *.cpp *.hpp CMakeLists.txt
+recursive-include examples *.mjs
 include tests/*.py tests/README.md
-recursive-include tests/tools *.py
+recursive-include tests/tools *.py *.mjs
 recursive-include tests/fixtures *.json
 recursive-include tests/experiments *.json
 prune tests/sources

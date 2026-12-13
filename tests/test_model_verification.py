@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from transcrimoi.model_verification import verify_model
+from transcrimoi.process import Cancelled
 from transcrimoi.storage import sha256_file
 
 
@@ -97,6 +98,32 @@ class ModelVerificationTests(unittest.TestCase):
         with patch("transcrimoi.model_verification.sha256_file", return_value="incorrect"):
             with self.assertRaises(ValueError):
                 verify_model(self.path, **self.expected)
+
+    def test_cancellation_during_verification_does_not_cache_partial_hash(self):
+        calls = 0
+        def check():
+            nonlocal calls
+            calls += 1
+            if calls >= 3:
+                raise Cancelled("annulation de test")
+        with self.assertRaises(Cancelled):
+            verify_model(self.path, **self.expected, check=check)
+        self.assertFalse(self.cache.exists())
+        verify_model(self.path, **self.expected)
+        self.assertTrue(self.cache.is_file())
+
+    def test_chunked_hash_is_cancellable_and_closes_its_file(self):
+        self.path.write_bytes(b"x" * (3 * 1024 * 1024))
+        calls = 0
+        def check():
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                raise Cancelled("annulation de test")
+        with self.assertRaises(Cancelled):
+            sha256_file(self.path, check=check)
+        self.path.rename(self.path.with_suffix(".closed"))
+        self.assertEqual(calls, 3)
 
     def test_change_during_hashing_is_not_cached(self):
         def changed(path):

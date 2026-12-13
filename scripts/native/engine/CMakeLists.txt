@@ -1,0 +1,16 @@
+# Included by the locked parakeet.cpp root only when explicitly requested.
+add_executable(transcrimoi-engine main.cpp)
+target_link_libraries(transcrimoi-engine PRIVATE parakeet)
+target_include_directories(transcrimoi-engine PRIVATE
+    "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src")
+target_compile_features(transcrimoi-engine PRIVATE cxx_std_17)
+if(WIN32)
+    target_compile_definitions(transcrimoi-engine PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+if(MSVC)
+    target_compile_options(transcrimoi-engine PRIVATE /W4 /utf-8)
+elseif(MINGW)
+    target_link_options(transcrimoi-engine PRIVATE -municode)
+else()
+    target_compile_options(transcrimoi-engine PRIVATE -Wall -Wextra -Wpedantic)
+endif()

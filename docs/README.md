@@ -20,6 +20,20 @@
 - [Composants tiers et obligations de redistribution](composants-tiers.md)
 - [Notes de version](../CHANGELOG.md)
 
+## Travaux expérimentaux et planifiés
+
+- [Moteur natif unifié : plan de réalisation](plan-moteur-natif-unifie.md)
+  — cible de développement, non livrée.
+- [Contrat expérimental du moteur unifié](contrat-moteur-unifie.md)
+  et [premier audit J1](rapports/moteur-unifie-j1.md).
+- [Prototype natif et essais réels J2](rapports/moteur-unifie-j2.md)
+  — validation Linux, sans intégration aux paquets publics.
+- [Contrôleur, reprise et interfaces J3](rapports/moteur-unifie-j3.md)
+  — intégration opt-in sous Linux.
+- [API CLI v1 et exemple SonalPi/Electron](api-cli.md)
+  — progression en direct, annulation et JSON vérifiable ;
+  [essais Python/Node](rapports/api-cli-v1.md), sans nouvelle release publique.
+
 ## Historique
 
 Les [rapports d’essais](rapports/README.md) conservent les mesures et les limites des

@@ -8,7 +8,7 @@ import signal
 import sys
 import threading
 
-from .backend import Backend
+from .backend import Backend, UnifiedBackend
 from .exports import DEFAULT_FORMAT, FORMATS, cues_from_result, export_document, validate_output
 from .job import Job
 from .process import Cancelled
@@ -18,12 +18,19 @@ from .storage import read_json
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "api":
+        from .api import main as api_main
+        return api_main(argv[1:])
     parser = argparse.ArgumentParser(prog="transcrimoi")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("api", help="API JSON versionnée pour applications hôtes", add_help=False)
     validate = commands.add_parser("validate-srt", help="Vérifier la structure et les préfixes d'un SRT")
     validate.add_argument("file", type=Path)
     verify = commands.add_parser("verify-backend", help="Revérifier intégralement le moteur et les modèles (SHA-256)")
     verify.add_argument("--project-root", type=Path, default=project_root())
+    verify.add_argument("--engine-build", type=Path, help="Manifeste du moteur unifié expérimental (choix explicite)")
+    verify.add_argument("--models-dir", type=Path, help="Dossier des modèles du moteur unifié")
     transcribe = commands.add_parser("transcribe", help="Transcrire avec le backend CPU préparé")
     transcribe.add_argument("source", type=Path)
     transcribe.add_argument("--output", "-o", required=True, type=Path)
@@ -33,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     transcribe.add_argument("--format", choices=[item.id for item in FORMATS], default=DEFAULT_FORMAT)
     transcribe.add_argument("--overwrite", action="store_true", help="Autoriser explicitement le remplacement du document")
     transcribe.add_argument("--json-events", action="store_true")
+    transcribe.add_argument("--engine-build", type=Path, help="Manifeste du moteur unifié expérimental (sans repli)")
+    transcribe.add_argument("--models-dir", type=Path, help="Dossier des modèles du moteur unifié")
     export = commands.add_parser("export", help="Réexporter un result.json existant sans moteur ni modèles")
     export.add_argument("result", type=Path)
     export.add_argument("--output", "-o", required=True, type=Path)
@@ -47,7 +56,13 @@ def main(argv: list[str] | None = None) -> int:
                               "unattributed_blocks": sum(c.speaker is None for c in cues)}, ensure_ascii=False))
             return 0
         if args.command == "verify-backend":
-            Backend.verified(args.project_root.resolve(), force_models=True)
+            if args.engine_build is not None:
+                UnifiedBackend.verified(args.project_root.resolve(), args.engine_build,
+                                        models_dir=args.models_dir, force_models=True)
+            else:
+                if args.models_dir is not None:
+                    raise ValueError("--models-dir nécessite --engine-build")
+                Backend.verified(args.project_root.resolve(), force_models=True)
             print("Moteur et modèles vérifiés intégralement (SHA-256).")
             return 0
         source = args.result if args.command == "export" else args.source
@@ -72,7 +87,12 @@ def main(argv: list[str] | None = None) -> int:
             elif value.get("status") != "progress":
                 print(f"{value['phase']} : {value['status']}", file=sys.stderr, flush=True)
         event({"schema_version": 1, "phase": "backend_verification", "status": "started"})
-        backend = Backend.verified(args.project_root.resolve())
+        if args.engine_build is not None:
+            backend = UnifiedBackend.verified(args.project_root.resolve(), args.engine_build, models_dir=args.models_dir)
+        else:
+            if args.models_dir is not None:
+                raise ValueError("--models-dir nécessite --engine-build")
+            backend = Backend.verified(args.project_root.resolve())
         event({"schema_version": 1, "phase": "backend_verification", "status": "completed"})
         job = Job(backend, threads=args.threads, cancel=cancel, event=event)
         result = job.run(args.source, args.output, args.work_dir, overwrite=args.overwrite, output_format=args.format)

@@ -36,9 +36,12 @@ def stop_tree(process: subprocess.Popen) -> None:
         except ProcessLookupError:
             pass
     else:
-        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                           creationflags=subprocess.CREATE_NO_WINDOW, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
         if process.poll() is None:
             process.kill()
     process.wait()

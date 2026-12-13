@@ -1,0 +1,15 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -204,4 +204,11 @@
+ if(PARAKEET_BUILD_TESTS)
+   enable_testing()
+   add_subdirectory(tests)
+ endif()
++
++# Optional downstream worker. The sources live in the controller repository,
++# not as untracked changes in this pinned checkout. Legacy builds are unchanged.
++set(TRANSCRIMOI_ENGINE_SOURCE_DIR "" CACHE PATH "Experimental Transcrimoi worker source")
++if(TRANSCRIMOI_ENGINE_SOURCE_DIR)
++  add_subdirectory("${TRANSCRIMOI_ENGINE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/transcrimoi-engine")
++endif()

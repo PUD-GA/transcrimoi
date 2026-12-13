@@ -63,7 +63,7 @@ def apply_ggml_patches(source: Path) -> None:
 
 
 def apply_native_patches(source: Path) -> None:
-    """Instrumentation locale, optionnelle à l’exécution, du runtime figé."""
+    """Correctifs locaux du runtime figé : progression et cible moteur optionnelle."""
     patches = sorted((ROOT / "scripts/patches").glob("*.patch"))
     if not patches:
         raise FileNotFoundError("Correctifs de progression natifs absents")

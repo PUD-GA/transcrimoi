@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 import wave
 
+from tests.tools.fake_unified_backend import fake_unified_backend
 from transcrimoi.exports import FORMATS, render_export
 from transcrimoi.schema import Cue
 from transcrimoi.progress import PREFIX
@@ -108,6 +109,51 @@ class GuiTests(unittest.TestCase):
         QTest.mouseClick(self.window.start_button, Qt.MouseButton.LeftButton)
         self.wait_for(lambda: len(self.outcomes) > count)
         return self.outcomes[-1]
+
+    def test_explicit_unified_backend_drives_real_worker_progress_and_exports(self):
+        backend = fake_unified_backend(self.root)
+        self.window.engine_build = self.root / "experimental-build.json"
+        self.window.models_dir = self.root / "shared-models"
+        with patch("transcrimoi.gui.UnifiedBackend.verified", return_value=backend) as unified, \
+                patch("transcrimoi.gui.Backend.verified", side_effect=AssertionError("Repli interdit")), \
+                patch.object(self.window, "on_event", wraps=self.window.on_event) as updates:
+            outcome = self.start_and_wait()
+        self.assertEqual(outcome["status"], "completed")
+        self.assertEqual(outcome["cues"], 2)
+        unified.assert_called_once_with(self.root, self.window.engine_build, models_dir=self.window.models_dir)
+        values = [call.args[0] for call in updates.call_args_list]
+        self.assertEqual({e["phase"] for e in values if e["status"] == "progress"}, {"asr", "diarization"})
+        self.assertTrue(self.window.result_button.isEnabled())
+        runs = [json.loads(line) for line in backend.scenario.with_suffix(".launches").read_text().splitlines()]
+        self.assertEqual([run["phases"] for run in runs], [["asr", "diarization"]])
+
+    def test_unified_failure_then_window_resume_reuses_asr(self):
+        backend = fake_unified_backend(self.root, "fail_diar")
+        self.window.engine_build = self.root / "experimental-build.json"
+        with patch("transcrimoi.gui.UnifiedBackend.verified", return_value=backend):
+            first = self.start_and_wait()
+            self.assertEqual(first["status"], "failed")
+            state = json.loads((Path(first["work"]) / "state.json").read_text())
+            self.assertEqual(set(state["completed"]), {"audio", "asr"})
+            backend.scenario.write_text('{"mode":"normal"}', encoding="utf-8")
+            second = self.start_and_wait()
+        self.assertEqual(second["status"], "completed")
+        self.assertEqual(first["work"], second["work"])
+        runs = [json.loads(line) for line in backend.scenario.with_suffix(".launches").read_text().splitlines()]
+        self.assertEqual([run["phases"] for run in runs], [["asr", "diarization"], ["diarization"]])
+
+    def test_unified_worker_can_be_cancelled_from_window(self):
+        backend = fake_unified_backend(self.root, "wait_cancel")
+        self.window.engine_build = self.root / "experimental-build.json"
+        with patch("transcrimoi.gui.UnifiedBackend.verified", return_value=backend):
+            QTest.mouseClick(self.window.start_button, Qt.MouseButton.LeftButton)
+            self.wait_for(lambda: self.window._active_phase == "asr" and self.window.phase_progress.isVisible())
+            self.window.cancel()
+            self.wait_for(lambda: bool(self.outcomes))
+        self.assertEqual(self.outcomes[-1]["status"], "cancelled")
+        self.assertFalse(self.window.result_button.isEnabled())
+        state = json.loads((Path(self.outcomes[-1]["work"]) / "state.json").read_text())
+        self.assertEqual(set(state["completed"]), {"audio"})
 
     def test_initial_state_and_suggestion(self):
         self.assertEqual(self.window.windowTitle(), "Transcrimoi")

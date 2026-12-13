@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from .runtime import model_cache_directory
 from .storage import fingerprint, read_json, sha256_file, write_json
@@ -38,16 +39,21 @@ def remember_verified_model(path: Path, *, size: int, sha256: str) -> None:
     _save(path, _signature(path, size, sha256))
 
 
-def verify_model(path: Path, *, size: int, sha256: str, force: bool = False) -> None:
+def verify_model(path: Path, *, size: int, sha256: str, force: bool = False,
+                 check: Callable[[], None] | None = None) -> None:
     """Vérifier le contenu si le cache est absent, invalide, périmé ou forcé."""
+    if check is not None:
+        check()
     signature = _signature(path, size, sha256)
     if not force:
         try:
             if read_json(_cache_path(path)) == signature:
+                if check is not None:
+                    check()
                 return
         except (OSError, ValueError):
             pass
-    actual = sha256_file(path)
+    actual = sha256_file(path) if check is None else sha256_file(path, check=check)
     if _signature(path, size, sha256) != signature:
         raise ValueError(f"Le modèle a changé pendant sa vérification : {path}")
     if actual != sha256:

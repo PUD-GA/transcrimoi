@@ -31,6 +31,12 @@ leurs modèles ne sont pas maintenus simultanément en mémoire par Python.
 Le fenêtrage du calcul ne garantit pas une mémoire totale bornée : le moteur natif
 charge encore l’audio et des coupes ASR en mémoire.
 
+Un [moteur unifié expérimental](plan-moteur-natif-unifie.md) peut être choisi
+explicitement depuis les interfaces Python avec `--engine-build`. Son
+[intégration J3](rapports/moteur-unifie-j3.md) conserve le même contrôleur, mais
+supervise les phases natives dans un processus commun avec acquittement après
+chaque checkpoint. Le mode par défaut et les paquets publics ne sont pas migrés.
+
 ## Responsabilités
 
 | Module | Rôle |
@@ -38,8 +44,9 @@ charge encore l’audio et des coupes ASR en mémoire.
 | `gui.py` | Fenêtre, thread de travail et signaux Qt ; aucun calcul d’inférence. |
 | `__main__.py` | CLI de transcription, validation, réexport et vérification. |
 | `job.py` | Orchestration, provenance, verrou de travail et checkpoints validés. |
-| `backend.py` | Adaptation des CLI natifs et contrôle du runtime. |
+| `backend.py` | Adaptation des runtimes natifs, contrôle d’intégrité et sélection explicite du moteur unifié expérimental. |
 | `process.py`, `progress.py` | Sous-processus sans shell, journaux, progression et arrêt des enfants. |
+| `engine_process.py`, `engine_protocol.py` | Session du moteur unifié opt-in, validation des événements et ACK après checkpoint. |
 | `model_verification.py` | SHA-256 des modèles et cache local des contrôles réussis. |
 | `schema.py` | Validation des mots, tours de parole et résultats internes. |
 | `assignment.py` | Filtrage exact de `<unk>`, attribution contextuelle et segmentation. |

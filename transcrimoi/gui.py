@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .assignment import OMITTED_ASR_TOKENS, Segmentation
-from .backend import Backend
+from .backend import Backend, UnifiedBackend
 from .exports import DEFAULT_FORMAT, FORMATS, get_format, render_export, validate_output
 from .desktop import configure_application, icon_path, install_linux_launcher, prepare_platform_identity
 from .job import Job
@@ -109,17 +109,24 @@ class TranscriptionWorker(QThread):
     outcome = Signal(dict)
 
     def __init__(self, root: Path, cache: Path, source: Path, output: Path, parent=None,
-                 *, output_format: str = DEFAULT_FORMAT):
+                 *, output_format: str = DEFAULT_FORMAT, engine_build: Path | None = None,
+                 models_dir: Path | None = None):
         super().__init__(parent)
         self.root, self.cache, self.source, self.output = root, cache, source, output
         self.output_format = output_format
+        self.engine_build, self.models_dir = engine_build, models_dir
         self.cancel = threading.Event()
 
     def run(self) -> None:
         work = None
         try:
             self.event.emit({"phase": "backend_verification", "status": "started"})
-            backend = Backend.verified(self.root)
+            if self.engine_build is not None:
+                backend = UnifiedBackend.verified(self.root, self.engine_build, models_dir=self.models_dir)
+            else:
+                if self.models_dir is not None:
+                    raise ValueError("Un dossier de modèles personnalisé nécessite le moteur unifié")
+                backend = Backend.verified(self.root)
             if self.cancel.is_set():
                 raise Cancelled("Traitement annulé")
             ffmpeg = find_ffmpeg(self.root)
@@ -155,9 +162,12 @@ class TranscriptionWorker(QThread):
 class MainWindow(QMainWindow):
     transcription_finished = Signal(dict)
 
-    def __init__(self, root: Path, cache: Path | None = None):
+    def __init__(self, root: Path, cache: Path | None = None, *, engine_build: Path | None = None,
+                 models_dir: Path | None = None):
         super().__init__()
         self.root = root.resolve()
+        self.engine_build = engine_build.resolve() if engine_build is not None else None
+        self.models_dir = models_dir.resolve() if models_dir is not None else None
         self.cache = cache if cache is not None else Path(
             QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)) / "work"
         self.worker: TranscriptionWorker | None = None
@@ -369,7 +379,8 @@ class MainWindow(QMainWindow):
         self.update_elapsed()
         self.timer.start()
         self.worker = TranscriptionWorker(self.root, self.cache, source, output, self,
-                                          output_format=self.output_format)
+                                          output_format=self.output_format, engine_build=self.engine_build,
+                                          models_dir=self.models_dir)
         self.worker.event.connect(self.on_event)
         self.worker.outcome.connect(self._remember_outcome)
         self.worker.finished.connect(self._finished)
@@ -579,9 +590,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Interface locale transcrimoi — Fluid Speech Pro CPU")
     parser.add_argument("--project-root", type=Path, default=project_root(),
                         help="Dossier contenant backend.lock.json, build/ et models/")
+    parser.add_argument("--engine-build", type=Path, help="Manifeste du moteur unifié expérimental (sans repli)")
+    parser.add_argument("--models-dir", type=Path, help="Dossier des modèles du moteur unifié")
     parser.add_argument("--install-desktop", action="store_true",
                         help="Linux : ajouter le paquet autonome au menu des applications")
     args = parser.parse_args(argv)
+    if args.models_dir is not None and args.engine_build is None:
+        parser.error("--models-dir nécessite --engine-build")
     if args.install_desktop:
         if not getattr(sys, "frozen", False):
             parser.error("Cette option est réservée au paquet autonome Linux")
@@ -594,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     prepare_platform_identity()
     app = QApplication.instance() or QApplication([sys.argv[0]])
     configure_application(app)
-    window = MainWindow(args.project_root)
+    window = MainWindow(args.project_root, engine_build=args.engine_build, models_dir=args.models_dir)
     window.show()
     return app.exec()
 
