@@ -1,10 +1,10 @@
 # API CLI v1 — intégration dans SonalPi/Electron
 
-**Implémentée sur la branche expérimentale, testée sous Linux.** Cette API ne fait
-pas partie du ZIP public Windows. Le [packaging expérimental GUI + CLI](paquets-unifies.md)
-est préparé pour une qualification dans GitHub Actions sur les trois OS ; ces
-builds ne sont pas encore validés. Le protocole est indépendant de la
-version de l’application, du worker natif et du schéma des résultats.
+**API de la branche expérimentale, absente du ZIP public 0.5.0.** Les
+[paquets GUI + CLI](paquets-unifies.md) permettent de l’utiliser sans Python ;
+le [bilan des validations](rapports/moteur-unifie.md) précise leur état par plateforme.
+Le protocole est indépendant de la version de l’application, du worker natif et
+du schéma des résultats.
 
 ## Ce que SonalPi peut afficher
 

@@ -16,8 +16,8 @@ tests/
 ```
 
 Exécuter les commandes depuis la racine du projet, avec le Python de l’environnement
-choisi. Par exemple `.venv-gui/bin/python` sous Linux/macOS, ou
-`.\.venv-gui\Scripts\python.exe` sous Windows.
+du projet : `.venv/bin/python` sous Linux/macOS, ou
+`.\.venv\Scripts\python.exe` sous Windows.
 
 ## Tests automatisés, sans modèles
 
@@ -45,7 +45,7 @@ par exemple `python -m tests.tools.check_repository`.
 `tests/test_exports.py` contrôle les neuf rendus, les colonnes tabulées, les temps, le
 texte Unicode, WebVTT, les locuteurs inconnus, les résultats vides et les protections
 de fichiers. Les tests Job/Qt vérifient aussi le changement de format sans relancer
-les trois phases natives ; la CLI réexporte un JSON sans backend ni modèles.
+la conversion ou les calculs natifs ; la CLI réexporte un JSON sans backend ni modèles.
 Voir les [conventions et commandes d’export](../docs/formats-export.md).
 Les exports locaux TXT/TSV sont ignorés par Git, à l’exception des noms de code/licence
 explicitement autorisés (`requirements*.txt`, `LICENSE*.txt`, `LICENCE*.txt`, `CMakeLists.txt`).
@@ -64,8 +64,8 @@ Sans ces variables, les tests natifs optionnels sont ignorés.
 
 `tests/tools/probe_unified_engine.py` compare les anciens CLI et le moteur commun
 sur un WAV, avec validation avant ACK et comparaison des neuf exports. C’est un
-client de test, pas le futur contrôleur du produit. Consulter les
-[commandes, résultats et limites J2](../docs/rapports/moteur-unifie-j2.md).
+outil de validation distinct du contrôleur produit. Consulter le
+[bilan de parité et ses limites](../docs/rapports/moteur-unifie.md).
 Les résultats restent sous `tests/runs/`, sans diffusion automatique.
 
 `tests/test_unified_backend.py` et `tests/test_unified_job.py` couvrent l’intégrité,
@@ -74,7 +74,7 @@ avec un worker d’inférence explicitement simulé. Les tests de fenêtre couvr
 même chemin avec de vrais threads Qt. `NativeEngineJobTests`, dans les tests natifs
 opt-in, utilise le véritable `Job` et les modèles réels : comparaison aux anciens
 CLI, reprise après panne/annulation et CLI complète avec imports Qt interdits.
-Voir l’[intégration J3 et ses limites](../docs/rapports/moteur-unifie-j3.md).
+Voir les [règles d’orchestration et de reprise](../docs/architecture.md).
 
 ## API CLI et client Node
 
@@ -102,7 +102,7 @@ ajoute les builds autonomes et implique `native`. Les petits artefacts `test-rep
 ne sont jamais des applications. Les vrais paquets se trouvent dans `transcrimoi-preview-OS`.
 Voir les [instructions des préversions](../docs/paquets-autonomes.md).
 
-### Paquet unifié expérimental (J4)
+### Paquet unifié expérimental
 
 Le workflow **Unified preview** compile, teste et prépare des artefacts GUI + CLI/API
 sur Windows x86-64, Linux x86-64 et macOS ARM64, sans tag ni publication de release.
@@ -110,9 +110,10 @@ Le packaging utilise le Python 3.12 du runner ; un seul `.venv` local suffit.
 Les [instructions](../docs/paquets-unifies.md) distinguent applications et rapports CI.
 
 `tests/test_unified_package.py` vérifie le staging, les empreintes après packaging,
-les deux launchers et le cloisonnement des ressources. Le vrai diagnostic gelé
-ne sera validé qu’après son exécution dans Actions : GUI, CLI sans Qt et client Node
-avec progression, annulation et réexport sans worker supplémentaire.
+les deux launchers et le cloisonnement des ressources. Les diagnostics gelés dans
+Actions exercent GUI, CLI sans Qt et client Node avec progression, annulation et
+réexport sans worker supplémentaire. Leur [état par plateforme](../docs/rapports/moteur-unifie.md)
+distingue les exécutions réussies des essais encore à effectuer.
 
 Pour activer les tests natifs depuis le manifeste, sans supposer un dossier `Release`
 spécifique au compilateur :

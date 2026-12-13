@@ -1,11 +1,11 @@
 # API CLI v1 — essais Python, Node et moteur réel
 
-**Portée : branche expérimentale sous Linux/WSL2, pas la release publique.**
-L’API machine est implémentée ; le module documentaire SonalPi, le launcher CLI
-Windows et la qualification Windows/macOS ne sont pas déclarés livrés.
+**Portée : premiers essais de la branche sous Linux/WSL2, pas la release publique.**
+Les résultats ci-dessous précèdent les paquets autonomes Windows/macOS. Leur
+qualification ultérieure est résumée dans le [bilan du moteur unifié](moteur-unifie.md).
+L’intégration documentaire dans SonalPi reste hors périmètre.
 
-Voir le [contrat utilisateur et développeur](../api-cli.md), le
-[plan](../plan-moteur-natif-unifie.md) et l’[intégration J3](moteur-unifie-j3.md).
+Voir le [contrat API courant](../api-cli.md) et l’[architecture](../architecture.md).
 
 ## Implémentation
 
@@ -84,8 +84,8 @@ Les trois nouveaux essais opt-in de `NativeEngineJobTests` vérifient :
 3. Adaptateur Node d’exemple contre le vrai processus API et le vrai worker :
    capacités, progression, sortie normale et lecture du JSON neutre validé.
 
-Ils utilisent le même runtime et les mêmes modèles verrouillés que les essais J2,
-sans changer les poids, paramètres ou algorithmes.
+Ils utilisent le même runtime et les mêmes modèles verrouillés que les essais de
+parité du prototype, sans changer les poids, paramètres ou algorithmes.
 
 ### Trace conservée localement
 

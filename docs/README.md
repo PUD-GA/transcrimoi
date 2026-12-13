@@ -20,22 +20,17 @@
 - [Composants tiers et obligations de redistribution](composants-tiers.md)
 - [Notes de version](../CHANGELOG.md)
 
-## Travaux expérimentaux et planifiés
+## Moteur unifié expérimental
 
-- [Moteur natif unifié : plan de réalisation](plan-moteur-natif-unifie.md)
-  — cible de développement, non livrée.
-- [Contrat expérimental du moteur unifié](contrat-moteur-unifie.md)
-  et [premier audit J1](rapports/moteur-unifie-j1.md).
-- [Prototype natif et essais réels J2](rapports/moteur-unifie-j2.md)
-  — validation Linux, sans intégration aux paquets publics.
-- [Contrôleur, reprise et interfaces J3](rapports/moteur-unifie-j3.md)
-  — intégration opt-in sous Linux.
+- [Bilan du développement et des validations](rapports/moteur-unifie.md)
+  — choix retenus, parité, résultats CI et limites avant diffusion.
 - [API CLI v1 et exemple SonalPi/Electron](api-cli.md)
-  — progression en direct, annulation et JSON vérifiable ;
-  [essais Python/Node](rapports/api-cli-v1.md), sans nouvelle release publique.
-- [Packaging unifié GUI + CLI/API](paquets-unifies.md)
-  — sources et workflow trois OS préparés ; qualification CI encore attendue.
-  [Audit J4 avant commit](rapports/moteur-unifie-j4.md).
+  — contrat courant : progression, annulation et résultat JSON vérifiable.
+- [Paquets GUI + CLI/API](paquets-unifies.md)
+  — téléchargement, commandes et diagnostics des artefacts expérimentaux.
+
+La release publique n’est pas remplacée par ces travaux. Le fonctionnement interne
+et les règles de reprise sont décrits dans l’[architecture](architecture.md).
 
 ## Historique
 
