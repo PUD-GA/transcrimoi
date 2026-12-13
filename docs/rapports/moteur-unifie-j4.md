@@ -119,3 +119,28 @@ de corriger une attente analogue dans le test du lanceur `.desktop` Linux.
 
 La prochaine exécution Actions doit encore qualifier les compilations et paquets
 Windows/macOS ; la réussite de la simulation locale ne les remplace pas.
+
+## Suivi du second build CI (`90cab2d`)
+
+[Exécution Unified preview](https://github.com/PUD-GA/transcrimoi/actions/runs/49141343718) :
+Linux et macOS ARM64 réussissent, paquets et diagnostics GUI + CLI/API compris.
+Windows passe les tests natifs et construit le paquet, mais échoue pendant le
+diagnostic GUI de l’archive extraite dans `extracted été`.
+
+Le rapport embarqué confirme que Qt et l’icône fonctionnent. L’erreur vient du
+chargeur Silero : l’en-tête GGUF est lu, puis `std::ifstream(path, ...)` ne peut pas
+rouvrir les poids depuis ce chemin UTF-8 contenant un accent sous Windows.
+
+Le correctif versionné `0003-silero-utf8-weights-path.patch` utilise
+`std::filesystem::u8path` pour cette réouverture, conformément au chemin UTF-8 déjà
+employé pour l’en-tête. Aucun poids, paramètre ni calcul d’inférence n’est changé.
+Les empreintes du build natif et du worker final sont recalculées normalement.
+
+Une régression native charge réellement le VAD depuis un dossier et un nom de
+modèle Unicode (accents et caractère hors BMP), en ne copiant que le petit modèle
+VAD. Le diagnostic de packaging expose aussi l’erreur du rapport enfant dans les
+logs Actions, plutôt que le seul code de sortie générique.
+
+Après recompilation du worker sous Linux : **351 tests, 2 ignorés, aucun échec**,
+avec modèles réels et dossier temporaire aliasé. Le correctif reste à confirmer
+sur le vrai paquet Windows dans la prochaine exécution CI.

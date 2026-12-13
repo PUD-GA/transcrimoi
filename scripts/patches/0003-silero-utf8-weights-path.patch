@@ -1,0 +1,20 @@
+diff --git a/src/silero_vad.cpp b/src/silero_vad.cpp
+--- a/src/silero_vad.cpp
++++ b/src/silero_vad.cpp
+@@ -4,6 +4,7 @@
+ #include <cstdio>
+ #include <cstring>
+ #include <cstdint>
++#include <filesystem>
+ #include <fstream>
+ #include <initializer_list>
+ 
+@@ -342,7 +343,7 @@
+     m->buf_ = ggml_backend_alloc_ctx_tensors(m->ctx_, global_backend().handle());
+     if (!m->buf_) return fail("cannot allocate the weight buffer");
+-    std::ifstream f(path, std::ios::binary);
++    std::ifstream f(std::filesystem::u8path(path), std::ios::binary);
+     if (!f) return fail("cannot reopen the file to read the weights");
+     const uint64_t base = gguf_get_data_offset(g);
+     std::vector<uint8_t> raw;
+     std::vector<float> wide;

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from scripts.build_unified_desktop import artifact_name, make_archive, stage_runtime, stamp_manifest
-from scripts.check_unified_package import check_package, isolated_environment
+from scripts.check_unified_package import bundle_paths, check_package, isolated_environment
 from transcrimoi.api import capabilities
 from transcrimoi.backend import UnifiedBackend
 from transcrimoi.runtime import default_engine_build
@@ -99,6 +100,27 @@ class UnifiedPackageTests(unittest.TestCase):
             with self.assertRaisesRegex(FileNotFoundError, "Node"):
                 check_package(self.root / "missing-bundle", directory)
         self.assertEqual(read_json(directory / "report.json")["status"], "failed")
+
+    def test_gui_failure_exposes_embedded_diagnostic_in_ci_error(self):
+        bundle = self.root / "fake-bundle"
+        runtime, gui, cli = bundle_paths(bundle)
+        for path in (gui, cli, runtime / "build/engine-build.json"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"not an executable")
+        (runtime / "models").mkdir()
+        for role in ("asr", "diarization", "vad"):
+            (runtime / "models" / f"{role}.gguf").write_bytes(b"not a model")
+        directory = self.root / "diagnostic"
+        detail = "Cannot reopen VAD weights in extracted été"
+        def fail_gui(args, **kwargs):
+            write_json(directory / "gui/report.json", {"status": "failed", "error": detail})
+            raise subprocess.CalledProcessError(1, args)
+        with patch("scripts.check_unified_package.shutil.which", return_value="unused-node"), \
+                patch("scripts.check_unified_package.subprocess.run", side_effect=fail_gui):
+            with self.assertRaisesRegex(RuntimeError, "Cannot reopen VAD") as failure:
+                check_package(bundle, directory)
+        self.assertIsInstance(failure.exception.__cause__, subprocess.CalledProcessError)
+        self.assertIn(detail, read_json(directory / "report.json")["error"])
 
     @unittest.skipUnless(os.name == "posix", "Archive Linux avec permissions et liens POSIX")
     def test_linux_archive_preserves_executable_mode_and_shared_runtime_links(self):

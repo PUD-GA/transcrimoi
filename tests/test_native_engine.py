@@ -164,6 +164,20 @@ class NativeEngineModelTests(unittest.TestCase):
         self.assertEqual(set(report["checkpoints"]), {"asr", "diarization"})
         self.assertEqual(report["events"][-1]["event"], "completed")
 
+    def test_asr_loads_vad_weights_from_a_unicode_model_path(self):
+        # Reproduit la réouverture des poids après l'en-tête GGUF sur Windows.
+        # Seul le petit modèle VAD est copié, pas les gros poids ASR/diarisation.
+        models = self.directory / "modèles été 🗂"
+        models.mkdir()
+        vad = models / "silero été.gguf"
+        shutil.copy2(self.backend.vad_model, vad)
+        request = make_request(self.backend, self.audio, self.directory, phases=("asr",))
+        request["models"]["vad"] = str(vad.resolve())
+        report = run_native_request(self.engine, request, self.directory)
+        self.assertEqual(report["returncode"], 0, report)
+        self.assertEqual(set(report["checkpoints"]), {"asr"})
+        self.assertEqual(report["events"][-1]["event"], "completed")
+
     def test_failure_after_asr_keeps_its_validated_checkpoint(self):
         report = self.run_engine(missing_diar=True)
         self.assertEqual(report["returncode"], 1)

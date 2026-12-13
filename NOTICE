@@ -19,7 +19,10 @@ https://github.com/mudler/parakeet.cpp
 The local modifications add optional progress callbacks and structured stderr
 messages to the ASR and diarization paths, without changing audio segmentation
 or decoding groups. scripts/patches/0002-unified-engine-target.patch adds an
-optional downstream build target. scripts/native/engine/main.cpp adapts the
+optional downstream build target. scripts/patches/0003-silero-utf8-weights-path.patch
+opens the Silero weight file through a UTF-8 filesystem path, including Windows
+Unicode paths, without changing its weights or computations.
+scripts/native/engine/main.cpp adapts the
 ASR/VAD and streaming diarization CLI orchestration from the same commit for
 an experimental one-process worker. The inference implementation remains in
 parakeet.cpp. These adaptations and patch context include code covered by the

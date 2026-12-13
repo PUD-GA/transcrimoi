@@ -45,8 +45,17 @@ def check_package(bundle: Path, directory: Path) -> dict:
         with tempfile.TemporaryDirectory(prefix="transcrimoi-package-cwd-") as cwd, \
                 (directory / f"{name}.stdout.log").open("wb") as out, \
                 (directory / f"{name}.stderr.log").open("wb") as err:
-            subprocess.run([str(arg) for arg in args], cwd=cwd, env=env, stdout=out, stderr=err,
-                           check=True, timeout=300)
+            try:
+                subprocess.run([str(arg) for arg in args], cwd=cwd, env=env, stdout=out, stderr=err,
+                               check=True, timeout=300)
+            except subprocess.CalledProcessError as error:
+                try:
+                    diagnostic = read_json(directory / name / "report.json")
+                except (OSError, ValueError):
+                    diagnostic = None
+                if isinstance(diagnostic, dict) and isinstance(diagnostic.get("error"), str):
+                    raise RuntimeError(f"Diagnostic {name} en échec : {diagnostic['error'][:6000]}") from error
+                raise
 
     try:
         node = shutil.which("node")
