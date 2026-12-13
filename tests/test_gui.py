@@ -120,7 +120,7 @@ class GuiTests(unittest.TestCase):
             outcome = self.start_and_wait()
         self.assertEqual(outcome["status"], "completed")
         self.assertEqual(outcome["cues"], 2)
-        unified.assert_called_once_with(self.root, self.window.engine_build, models_dir=self.window.models_dir)
+        unified.assert_called_once_with(self.root.resolve(), self.window.engine_build, models_dir=self.window.models_dir)
         values = [call.args[0] for call in updates.call_args_list]
         self.assertEqual({e["phase"] for e in values if e["status"] == "progress"}, {"asr", "diarization"})
         self.assertTrue(self.window.result_button.isEnabled())

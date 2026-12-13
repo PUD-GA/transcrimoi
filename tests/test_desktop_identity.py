@@ -102,7 +102,7 @@ class LinuxLauncherTests(unittest.TestCase):
         while not output.exists() and time.monotonic() < deadline:
             time.sleep(.01)
         self.assertTrue(output.exists())
-        self.assertEqual(output.read_text(encoding="utf-8"), str(self.executable))
+        self.assertEqual(output.read_text(encoding="utf-8"), str(self.executable.resolve()))
 
     def test_relative_xdg_data_home_is_ignored(self):
         with patch.dict(os.environ, {"XDG_DATA_HOME": "relative-not-allowed"}), \

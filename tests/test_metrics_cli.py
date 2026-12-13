@@ -139,7 +139,7 @@ class CliTests(unittest.TestCase):
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     self.assertEqual(main(argv), 0)
                 legacy.assert_not_called()
-                unified.assert_called_once_with(root, root / "engine-build.json", models_dir=root / "models-shared")
+                unified.assert_called_once_with(root.resolve(), root / "engine-build.json", models_dir=root / "models-shared")
                 self.assertIs(job.call_args.args[0], unified.return_value)
                 unified.side_effect = ValueError("Build incompatible")
                 job.reset_mock()

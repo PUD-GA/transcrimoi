@@ -93,3 +93,29 @@ Avant toute diffusion : exécuter le workflow sur la branche, examiner les trois
 builds, corriger leurs éventuels échecs et effectuer des essais sur postes propres.
 La signature d’éditeur, la notarisation et le comportement avec Apex One restent
 à qualifier. Aucune promesse de suppression des alertes antivirus.
+
+## Suivi du premier build CI (`23d6586`)
+
+[Exécution Unified preview](https://github.com/PUD-GA/transcrimoi/actions/runs/49139343502) :
+
+- **Linux réussi**, y compris la compilation native, les tests avec modèles et
+  le diagnostic GUI + CLI/API du paquet extrait ; artefact expérimental produit.
+- **Windows : 7 assertions en échec**, avant compilation native : noms temporaires
+  courts `RUNNER~1` comparés aux chemins canoniques `runneradmin`.
+- **macOS : 8 assertions en échec**, au même stade : `/var/...` comparé à
+  `/private/var/...`. Les autres échecs de cette exécution sont les mêmes comparaisons
+  de chemins, pas des erreurs de compilation du moteur.
+
+Correctif : comparer les chemins attendus avec `.resolve()` lorsque le produit
+renvoie volontairement un chemin canonique. Les contrôles de confinement, les
+empreintes, les algorithmes et le code produit restent inchangés.
+
+Régression supplémentaire : backend chargé via un alias de dossier, chemins de
+requête et de modèles canoniques, et rejet maintenu d’un lien vers un moteur
+réellement extérieur au build. Un essai complet avec `TMPDIR` pointant sur un lien
+symbolique reproduit le décalage d’alias sous Linux : **349 tests, 2 ignorés, aucun
+échec**, avec le vrai worker et les modèles déjà présents. Cet essai a aussi permis
+de corriger une attente analogue dans le test du lanceur `.desktop` Linux.
+
+La prochaine exécution Actions doit encore qualifier les compilations et paquets
+Windows/macOS ; la réussite de la simulation locale ne les remplace pas.

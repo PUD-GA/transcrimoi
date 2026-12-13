@@ -55,7 +55,7 @@ class UnifiedPackageTests(unittest.TestCase):
         staged = read_json(stage / "build/engine-build.json")
         engine = stage / "build" / staged["binary"]["file"]
         self.assertEqual(sha256_file(engine), self.manifest["binary"]["sha256"])
-        self.assertEqual(UnifiedBackend.verified(stage, stage / "build/engine-build.json").engine, engine)
+        self.assertEqual(UnifiedBackend.verified(stage, stage / "build/engine-build.json").engine, engine.resolve())
 
     def test_final_manifest_rehashes_packaged_binary_not_source(self):
         stage = self.root / "stage"
@@ -174,7 +174,7 @@ class UnifiedPackageTests(unittest.TestCase):
         self.assertEqual(read_json(path)["package"]["source_commit"], "a" * 40)
         with patch.object(sys, "frozen", True, create=True), patch.object(sys, "platform", "darwin"), \
                 patch("transcrimoi.model_verification.model_cache_directory", return_value=self.root / "cache"):
-            self.assertEqual(UnifiedBackend.verified(frames, path).engine, engine)
+            self.assertEqual(UnifiedBackend.verified(frames, path).engine, engine.resolve())
             external = self.root / "external"
             external.mkdir()
             (external / "bin").symlink_to(frames / "build/bin", target_is_directory=True)

@@ -60,7 +60,7 @@ class BuildUnifiedEngineTests(unittest.TestCase):
                 patch("scripts.build_unified_engine.apply_ggml_patches"), \
                 patch("scripts.build_unified_engine.subprocess.run") as run:
             result = build_engine(self.work, 2)
-        self.assertEqual(result, binary)
+        self.assertEqual(result, binary.resolve())
         self.assertEqual(run.call_count, 2)
         self.assertIn(f"-DTRANSCRIMOI_ENGINE_SOURCE_DIR={source}", run.call_args_list[0].args[0])
         manifest = read_json(self.work / "engine-build.json")
