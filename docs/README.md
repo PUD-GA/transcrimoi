@@ -33,6 +33,9 @@
 - [API CLI v1 et exemple SonalPi/Electron](api-cli.md)
   — progression en direct, annulation et JSON vérifiable ;
   [essais Python/Node](rapports/api-cli-v1.md), sans nouvelle release publique.
+- [Packaging unifié GUI + CLI/API](paquets-unifies.md)
+  — sources et workflow trois OS préparés ; qualification CI encore attendue.
+  [Audit J4 avant commit](rapports/moteur-unifie-j4.md).
 
 ## Historique
 

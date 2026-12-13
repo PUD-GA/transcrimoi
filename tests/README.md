@@ -102,6 +102,26 @@ ajoute les builds autonomes et implique `native`. Les petits artefacts `test-rep
 ne sont jamais des applications. Les vrais paquets se trouvent dans `transcrimoi-preview-OS`.
 Voir les [instructions des préversions](../docs/paquets-autonomes.md).
 
+### Paquet unifié expérimental (J4)
+
+Le workflow **Unified preview** compile, teste et prépare des artefacts GUI + CLI/API
+sur Windows x86-64, Linux x86-64 et macOS ARM64, sans tag ni publication de release.
+Le packaging utilise le Python 3.12 du runner ; un seul `.venv` local suffit.
+Les [instructions](../docs/paquets-unifies.md) distinguent applications et rapports CI.
+
+`tests/test_unified_package.py` vérifie le staging, les empreintes après packaging,
+les deux launchers et le cloisonnement des ressources. Le vrai diagnostic gelé
+ne sera validé qu’après son exécution dans Actions : GUI, CLI sans Qt et client Node
+avec progression, annulation et réexport sans worker supplémentaire.
+
+Pour activer les tests natifs depuis le manifeste, sans supposer un dossier `Release`
+spécifique au compilateur :
+
+```bash
+TRANSCRIMOI_TEST_ENGINE_MODELS=1 python tests/tools/run_unit_tests.py \
+  --engine-build build/unified-engine/engine-build.json
+```
+
 ## Vérifier les fichiers avant GitHub
 
 ```bash

@@ -1,6 +1,6 @@
 # Plan de travail — moteur natif unifié
 
-**Statut : J1/J2, intégration J3 et API CLI v1 expérimentaux sous Linux ; aucune migration livrée en release.**
+**Statut : J1/J2, intégration J3 et API CLI v1 expérimentaux sous Linux ; packaging J4 et CI préparés, builds multiplateformes encore à valider. Aucune migration livrée en release.**
 
 Branche : `feature/moteur-natif-unifie`.
 
@@ -190,10 +190,10 @@ non validé ne devient jamais un checkpoint.
 
 ### J1 — État de référence et contrat
 
-**En cours.** Voir le [relevé d’audit et d’essais](rapports/moteur-unifie-j1.md)
-et le [contrat expérimental](contrat-moteur-unifie.md). Le prototype natif possède
-désormais de premiers [essais réels J2](rapports/moteur-unifie-j2.md) ; l’intégration
-au contrôleur produit et la qualification multiplateforme restent à réaliser.
+**Audit et références Linux réalisés.** Voir le [relevé d’audit et d’essais](rapports/moteur-unifie-j1.md)
+et le [contrat expérimental](contrat-moteur-unifie.md). Les essais du prototype et
+du contrôleur figurent dans les rapports J2/J3 ; la qualification multiplateforme
+reste à réaliser.
 
 - [x] Figer un build de référence avec les deux moteurs actuels et leurs empreintes
   (copie locale Linux ; les références Windows/macOS restent à préparer).
@@ -260,17 +260,30 @@ diarisation ne recalcule pas l’ASR compatible déjà validé.
 
 ### J4 — Préparation et packaging
 
-- [ ] Intégrer la cible à `scripts/prepare_backend.py` et aux correctifs locaux
-  versionnés. Ne pas dépendre de modifications non suivies dans `vendor/`.
-- [ ] Versionner le manifeste/capacités, tracer le code natif et ses correctifs,
-  mettre à jour les empreintes, et refuser les combinaisons incompatibles.
-- [ ] Adapter `scripts/build_desktop.py`, le spec PyInstaller et les notices.
-- [ ] Distribuer le moteur commun à la place des deux anciens CLI après validation.
-- [ ] Adapter le diagnostic autonome pour vérifier les deux phases et leur reprise.
-- [ ] Vérifier les versions réellement embarquées et les dépendances natives.
+**Sources préparées, qualification CI en attente.** Voir les
+[paquets expérimentaux](paquets-unifies.md) et le [rapport J4](rapports/moteur-unifie-j4.md).
+Le build complet doit être effectué dans GitHub Actions, pas dans un second venv local.
 
-**Sortie attendue :** paquets autonomes reproductibles et diagnostics réussis sur
-les trois OS, sans dépendance au dépôt ou à un Python installé sur le poste.
+- [x] Compiler séparément via `scripts/build_unified_engine.py`, après préparation
+  du runtime de référence ; cible CMake et correctifs versionnés, sans dépendance
+  à des modifications manuelles non suivies dans `vendor/`.
+- [x] Versionner le manifeste/capacités, tracer le code natif et ses correctifs,
+  mettre à jour les empreintes, et refuser les combinaisons incompatibles.
+- [x] Ajouter un packaging expérimental dédié (`scripts/build_unified_desktop.py`,
+  spec GUI + CLI), réutilisant les notices et outils communs du packaging existant.
+  Ne pas modifier le chemin de release stable.
+- [x] Préparer un paquet contenant le worker commun, FFmpeg et une seule copie
+  des modèles ; aucun ancien CLI dans ce paquet.
+- [x] Préparer les diagnostics GUI, CLI sans Qt et Node → API : deux phases,
+  progression, annulation et réexport sans relancer le worker.
+- [x] Configurer le workflow `Unified preview` sur les trois OS, sans droit de
+  publication de release et avec rapports séparés des applications.
+- [ ] Construire et tester effectivement les archives sur les trois OS dans Actions.
+- [ ] Vérifier les versions embarquées, dépendances natives, signatures ad hoc
+  macOS et Unicode sous Windows dans ces vrais paquets.
+
+**Sortie attendue :** paquets autonomes traçables et diagnostics réussis sur les
+trois OS, sans dépendance au dépôt ou à un Python installé sur le poste.
 
 ### J5 — Qualification Windows et distribution
 

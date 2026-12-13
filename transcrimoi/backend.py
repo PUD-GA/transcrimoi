@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import Callable
 
 from .engine_protocol import PROTOCOL_VERSION
@@ -95,7 +96,16 @@ class UnifiedBackend:
         if relative.is_absolute() or ".." in relative.parts or not relative.parts:
             raise ValueError("Chemin du moteur unifié invalide")
         engine = (engine_build.parent / relative).resolve()
-        if not engine.is_relative_to(engine_build.parent) or not engine.is_file():
+        allowed = engine_build.parent
+        # BUNDLE sépare JSON (Resources) et binaires (Frameworks), avec liens
+        # croisés. Autoriser seulement le manifeste embarqué et son sous-arbre
+        # build, pas une exception générale pour les manifests externes.
+        package = manifest.get("package", {})
+        if (getattr(sys, "frozen", False) and sys.platform == "darwin"
+                and isinstance(package, dict) and package.get("runtime") == "unified"
+                and engine_build == (root / "build/engine-build.json").resolve()):
+            allowed = (root / "build").resolve()
+        if not engine.is_relative_to(allowed) or not engine.is_file():
             raise ValueError("Moteur unifié absent ou hors du dossier de build")
         digest = sha256_file(engine) if check is None else sha256_file(engine, check=check)
         if digest != binary.get("sha256"):

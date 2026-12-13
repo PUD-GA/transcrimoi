@@ -24,6 +24,7 @@
 #include <thread>
 #ifdef _WIN32
 #include <windows.h>
+#include "dr_wav.h"
 #else
 #include <cerrno>
 #include <poll.h>
@@ -210,6 +211,25 @@ struct BackendScope {
     ~BackendScope() { pk::shutdown_backend(); pk::set_num_threads(0); }
 };
 
+static bool load_work_audio(const fs::path& path, pk::Audio& audio) {
+#ifdef _WIN32
+    // Les requêtes transportent de l'UTF-8 ; fopen_s(char*) utilise l'ACP.
+    // Employer l'API wchar de dr_wav, sans changer les CLI de référence ni
+    // ajouter une copie de tout le WAV encodé en mémoire.
+    unsigned channels = 0, rate = 0;
+    drwav_uint64 frames = 0;
+    struct FreePcm { void operator()(float* p) const { drwav_free(p, nullptr); } };
+    std::unique_ptr<float, FreePcm> pcm(drwav_open_file_and_read_pcm_frames_f32_w(
+        path.c_str(), &channels, &rate, &frames, nullptr));
+    if (!pcm || channels != 1 || rate != 16000) return false;
+    audio.samples.assign(pcm.get(), pcm.get() + frames);
+    audio.sample_rate = 16000;
+    return true;
+#else
+    return pk::load_audio_16k_mono(path.u8string(), audio);
+#endif
+}
+
 static std::string asr(const Request& request, Events& events, Control& control) {
     BackendScope backend;
     pk::set_num_threads(request.threads);
@@ -223,7 +243,7 @@ static std::string asr(const Request& request, Events& events, Control& control)
     if (!vad) throw Failure("model_load", "Cannot load VAD model: " + message);
     control.check();
     pk::Audio audio;
-    if (!pk::load_audio_16k_mono(request.audio.u8string(), audio)) throw Failure("inference", "Cannot read audio");
+    if (!load_work_audio(request.audio, audio)) throw Failure("inference", "Cannot read working WAV (mono 16 kHz)");
     auto options = pk::default_segmenter_opts(pk::VadKind::kSilero);
     options.max_seg_sec = 30;
     pk::Model::VadProbabilityFn probabilities = [&](const std::vector<float>& pcm) {
@@ -255,7 +275,7 @@ static std::string diarization(const Request& request, Events& events, Control& 
         throw Failure("model_load", "Not a diarization model");
     control.check();
     pk::Audio audio;
-    if (!pk::load_audio_16k_mono(request.audio.u8string(), audio)) throw Failure("inference", "Cannot read audio");
+    if (!load_work_audio(request.audio, audio)) throw Failure("inference", "Cannot read working WAV (mono 16 kHz)");
     if (audio.samples.size() > (size_t)std::numeric_limits<int>::max()) throw Failure("inference", "Audio too long for reference diarization API");
     std::unique_ptr<parakeet_diar_stream, decltype(&parakeet_capi_diarize_stream_free)> stream(
         parakeet_capi_diarize_stream_begin_latency(context.get(), PARAKEET_DIAR_LATENCY_MODEL), parakeet_capi_diarize_stream_free);

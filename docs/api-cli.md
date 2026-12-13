@@ -1,8 +1,9 @@
 # API CLI v1 — intégration dans SonalPi/Electron
 
 **Implémentée sur la branche expérimentale, testée sous Linux.** Cette API ne fait
-pas encore partie du ZIP public Windows. Le launcher autonome sans interface et
-les essais Windows/macOS restent à réaliser. Le protocole est indépendant de la
+pas partie du ZIP public Windows. Le [packaging expérimental GUI + CLI](paquets-unifies.md)
+est préparé pour une qualification dans GitHub Actions sur les trois OS ; ces
+builds ne sont pas encore validés. Le protocole est indépendant de la
 version de l’application, du worker natif et du schéma des résultats.
 
 ## Ce que SonalPi peut afficher
@@ -36,6 +37,12 @@ les versions API/résultat supportées, les fonctionnalités, les champs de requ
 les neuf formats, l’ordre des phases, les unités, les commandes de contrôle et les limites. Cela ne prouve pas que le runtime
 est installé ou approuvé par l’antivirus. La v1 utilise le runtime **unifié choisi
 explicitement**, sans repli sur les anciens CLI. Le champ `experimental` vaut `true`.
+
+Dans un paquet gelé unifié, `runtime_defaults` fournit les chemins absolus embarqués
+`project_root`, `engine_build`, `models_dir` et `ffmpeg`. L’hôte les recopie dans sa
+requête ; ces champs restent obligatoires et les vérifications ne sont pas supprimées.
+Depuis Python ou un ancien paquet, `runtime_defaults` vaut `null` : l’hôte configure
+explicitement ses chemins. Les capacités ne vérifient pas les empreintes des modèles.
 
 Exemple de fin de commande de capacités :
 
@@ -244,8 +251,9 @@ const { result } = await task.promise;
 // Importer ici result.words / result.turns / result.cues dans le projet SonalPi.
 ```
 
-Pour le futur launcher CLI autonome, `argsPrefix` sera vide. Le ZIP GUI actuel ne
-constitue pas encore ce launcher. Garder les appels de processus dans le main
+Pour le launcher `transcrimoi-cli[.exe]` des paquets unifiés expérimentaux,
+`argsPrefix` est vide. Le ZIP GUI public 0.5.0 ne constitue pas ce launcher.
+Garder les appels de processus dans le main
 Electron ; valider les chemins et les demandes IPC dans SonalPi, sans donner un
 accès Node arbitraire au renderer.
 

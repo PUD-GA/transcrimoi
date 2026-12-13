@@ -19,6 +19,7 @@ from .exports import DEFAULT_FORMAT, FORMATS, validate_output
 from .job import Job
 from .process import Cancelled, ProcessError
 from .schema import SCHEMA_VERSION
+from .runtime import default_engine_build, project_root
 from .storage import sha256_file, write_json
 
 UNITS = {"loading": "activity", "vad": "activity", "encoding": "segments",
@@ -31,7 +32,14 @@ class ApiParser(argparse.ArgumentParser):
 
 
 def capabilities() -> dict:
-    return {"application_version": __version__, "experimental": True,
+    defaults = None
+    engine_build = default_engine_build()
+    if engine_build is not None:
+        root = project_root()
+        defaults = {"project_root": str(root), "engine_build": str(engine_build),
+                    "models_dir": str(root / "models"),
+                    "ffmpeg": str(root / "bin" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"))}
+    return {"runtime_defaults": defaults, "application_version": __version__, "experimental": True,
             "protocol_versions": [API_VERSION], "result_schema_versions": [SCHEMA_VERSION],
             "commands": ["capabilities", "run"], "runtimes": ["unified"],
             "features": ["live_progress", "cancel", "resume", "result_json"],

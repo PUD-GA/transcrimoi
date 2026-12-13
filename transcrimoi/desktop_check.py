@@ -7,10 +7,10 @@ import sys
 import wave
 
 from . import __version__
-from .backend import Backend
+from .backend import Backend, UnifiedBackend
 from .desktop import configure_application, prepare_platform_identity
 from .job import Job
-from .runtime import project_root
+from .runtime import default_engine_build, project_root
 from .storage import write_json
 
 
@@ -28,7 +28,9 @@ def check_desktop(directory: Path) -> None:
         ffmpeg = root / "bin" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
         if not ffmpeg.is_file():
             raise FileNotFoundError("FFmpeg doit être embarqué, pas fourni par le PATH de la machine")
-        backend = Backend.verified(root)
+        engine_build = default_engine_build(root)
+        backend = (UnifiedBackend.verified(root, engine_build) if engine_build is not None
+                   else Backend.verified(root))
         prepare_platform_identity()
         app = QApplication.instance() or QApplication([])
         configure_application(app)
@@ -49,7 +51,8 @@ def check_desktop(directory: Path) -> None:
             raise ValueError("Le test de silence ne doit pas produire de parole")
         report.update(status="completed", cues=0, omitted_token_count=result["omitted_token_count"],
                       native_commit=backend.provenance["build"]["native_commit"],
-                      progress_protocol=backend.provenance["build"].get("progress_protocol"),
+                      progress_protocol=backend.provenance.get("engine_protocol", backend.provenance["build"].get("progress_protocol")),
+                      runtime=backend.provenance.get("runtime", "legacy"),
                       asr_model=backend.provenance["lock"]["models"]["asr"])
     except BaseException as error:
         report.update(status="failed", error=str(error))

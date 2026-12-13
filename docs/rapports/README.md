@@ -17,6 +17,7 @@ les mesures et les artefacts locaux n’ont pas été réécrits.
 | [Moteur unifié — J2](moteur-unifie-j2.md) | Prototype natif Linux, parité avec les anciens CLI et essais de protocole sur modèles réels. |
 | [Moteur unifié — J3](moteur-unifie-j3.md) | Intégration opt-in au contrôleur, checkpoints, annulation et essais Qt/CLI sous Linux. |
 | [API CLI v1](api-cli-v1.md) | Progression, annulation, déconnexion et client Node, avec doubles explicites et modèles réels sous Linux. |
+| [Packaging unifié — J4](moteur-unifie-j4.md) | Structure, sources de packaging et CI trois OS préparées ; tests locaux, sans annoncer les builds gelés validés. |
 
 Un nombre de tests, une recommandation ou une « prochaine action » mentionnés dans
 ces archives se rapportent à l’essai concerné. Pour l’état courant, consulter la

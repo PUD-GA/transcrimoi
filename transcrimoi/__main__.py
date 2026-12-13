@@ -12,7 +12,7 @@ from .backend import Backend, UnifiedBackend
 from .exports import DEFAULT_FORMAT, FORMATS, cues_from_result, export_document, validate_output
 from .job import Job
 from .process import Cancelled
-from .runtime import project_root
+from .runtime import default_engine_build, project_root
 from .srt import parse_srt
 from .storage import read_json
 
@@ -40,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     transcribe.add_argument("--format", choices=[item.id for item in FORMATS], default=DEFAULT_FORMAT)
     transcribe.add_argument("--overwrite", action="store_true", help="Autoriser explicitement le remplacement du document")
     transcribe.add_argument("--json-events", action="store_true")
+    transcribe.add_argument("--ffmpeg", type=Path, help="Exécutable FFmpeg ; celui du paquet gelé par défaut")
     transcribe.add_argument("--engine-build", type=Path, help="Manifeste du moteur unifié expérimental (sans repli)")
     transcribe.add_argument("--models-dir", type=Path, help="Dossier des modèles du moteur unifié")
     export = commands.add_parser("export", help="Réexporter un result.json existant sans moteur ni modèles")
@@ -48,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--format", choices=[item.id for item in FORMATS], default=DEFAULT_FORMAT)
     export.add_argument("--overwrite", action="store_true")
     args = parser.parse_args(argv)
+    if args.command in ("verify-backend", "transcribe") and args.engine_build is None:
+        args.engine_build = default_engine_build(args.project_root.resolve())
     previous_handlers = {}
     try:
         if args.command == "validate-srt":
@@ -94,7 +97,10 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--models-dir nécessite --engine-build")
             backend = Backend.verified(args.project_root.resolve())
         event({"schema_version": 1, "phase": "backend_verification", "status": "completed"})
-        job = Job(backend, threads=args.threads, cancel=cancel, event=event)
+        ffmpeg = args.ffmpeg
+        if ffmpeg is None and getattr(sys, "frozen", False):
+            ffmpeg = args.project_root / "bin" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+        job = Job(backend, threads=args.threads, cancel=cancel, event=event, ffmpeg=ffmpeg)
         result = job.run(args.source, args.output, args.work_dir, overwrite=args.overwrite, output_format=args.format)
         if not args.json_events:
             print(f"{args.output} — {len(result['cues'])} segments, {result['unknown_words']} mots sans locuteur")

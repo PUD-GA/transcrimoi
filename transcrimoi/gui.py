@@ -25,7 +25,7 @@ from .exports import DEFAULT_FORMAT, FORMATS, get_format, render_export, validat
 from .desktop import configure_application, icon_path, install_linux_launcher, prepare_platform_identity
 from .job import Job
 from .process import Cancelled
-from .runtime import project_root
+from .runtime import default_engine_build, project_root
 from .schema import Cue
 from .storage import fingerprint, sha256_file
 
@@ -166,7 +166,8 @@ class MainWindow(QMainWindow):
                  models_dir: Path | None = None):
         super().__init__()
         self.root = root.resolve()
-        self.engine_build = engine_build.resolve() if engine_build is not None else None
+        selected = engine_build if engine_build is not None else default_engine_build(self.root)
+        self.engine_build = selected.resolve() if selected is not None else None
         self.models_dir = models_dir.resolve() if models_dir is not None else None
         self.cache = cache if cache is not None else Path(
             QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)) / "work"
@@ -180,7 +181,7 @@ class MainWindow(QMainWindow):
         self._error = ""
         self._active_phase: str | None = None
         self._segments_decoded = 0
-        self.setWindowTitle("Transcrimoi")
+        self.setWindowTitle("Transcrimoi — moteur unifié expérimental" if self.engine_build is not None else "Transcrimoi")
         self.setWindowIcon(QIcon(str(icon_path())))
         self.resize(740, 470)
         self.setAcceptDrops(True)

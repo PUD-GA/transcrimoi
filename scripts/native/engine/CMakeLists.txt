@@ -2,7 +2,7 @@
 add_executable(transcrimoi-engine main.cpp)
 target_link_libraries(transcrimoi-engine PRIVATE parakeet)
 target_include_directories(transcrimoi-engine PRIVATE
-    "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src")
+    "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/third_party")
 target_compile_features(transcrimoi-engine PRIVATE cxx_std_17)
 if(WIN32)
     target_compile_definitions(transcrimoi-engine PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

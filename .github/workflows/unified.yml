@@ -1,0 +1,116 @@
+name: Unified preview
+
+on:
+  push:
+    branches: [feature/moteur-natif-unifie]
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Construire aussi les paquets GUI + CLI/API (modèles inclus)"
+        type: boolean
+        default: true
+
+# Préversions de branche uniquement : aucun tag ni modification de release.
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unified:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: linux-x86_64
+          - os: windows-2022
+            target: windows-x86_64
+          - os: macos-15
+            target: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+      BUILD_PACKAGE: ${{ github.event_name == 'push' || inputs.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: FFmpeg et bibliothèques Qt (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1 libopengl0 libxcb-cursor0 libxkbcommon-x11-0
+      - name: FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg --no-progress -y
+      - name: FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: Vérifier la plateforme réellement utilisée
+        env:
+          EXPECTED_TARGET: ${{ matrix.target }}
+        run: python -c "import os; from scripts.build_unified_desktop import artifact_name; assert artifact_name('0' * 40).endswith(os.environ['EXPECTED_TARGET'])"
+      - name: Installer le contrôleur, Qt et PyInstaller dans le Python du runner
+        run: python -m pip install -e ".[gui,package]"
+      - name: Vérifier les fichiers publiables et l'absence de pile Torch
+        run: |
+          python tests/tools/check_repository.py
+          python -c "import importlib.util; assert all(importlib.util.find_spec(m) is None for m in ('torch', 'moondream', 'kestrel'))"
+      - name: Tests sans modèles (doubles explicites)
+        run: python tests/tools/run_unit_tests.py
+      - name: Préparer la référence CPU et les modèles verrouillés (~1,14 Go)
+        run: python scripts/prepare_backend.py --download-models --jobs 3
+      - name: Construire le vrai worker unifié
+        run: python scripts/build_unified_engine.py --jobs 3
+      - name: Tests natifs de référence
+        run: ctest --test-dir build/native -C Release -R "^(test_sas_merge|test_vad_segmenter|cli_version_long)$" --output-on-failure
+      - name: Tests complets avec le worker réel, les modèles et Node
+        env:
+          TRANSCRIMOI_TEST_ENGINE_MODELS: "1"
+        run: python tests/tools/run_unit_tests.py --engine-build build/unified-engine/engine-build.json
+      - name: Construire GUI + CLI et tester l'archive extraite (Unicode, API, reprise, annulation)
+        if: env.BUILD_PACKAGE == 'true'
+        env:
+          QT_QPA_PLATFORM: ${{ runner.os == 'Windows' && 'windows' || 'offscreen' }}
+        run: python scripts/build_unified_desktop.py
+      - name: Paquet Windows — ZIP Actions directement utilisable après extraction complète
+        if: env.BUILD_PACKAGE == 'true' && success() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: transcrimoi-unified-${{ matrix.target }}
+          path: build/unified-desktop/extracted été/transcrimoi-unified
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Paquets Linux/macOS — archives préservant les liens et permissions
+        if: env.BUILD_PACKAGE == 'true' && success() && runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: transcrimoi-unified-${{ matrix.target }}
+          path: dist/unified/*
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Diagnostics de CI uniquement (sans média utilisateur)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-test-report-${{ matrix.target }}
+          path: |
+            build/unified-engine/engine-build.json
+            build/unified-desktop/self-test/report.json
+            build/unified-desktop/self-test/*.log
+            build/unified-desktop/self-test/gui/*.png
+            build/unified-desktop/self-test/gui/report.json
+            build/unified-desktop/self-test/cli/report.json
+            build/unified-desktop/self-test/api/report.json
+          if-no-files-found: ignore
+          retention-days: 7
