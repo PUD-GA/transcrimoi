@@ -59,6 +59,9 @@ jobs:
         run: python -c "import os; from scripts.build_unified_desktop import artifact_name; assert artifact_name('0' * 40).endswith(os.environ['EXPECTED_TARGET'])"
       - name: Installer le contrôleur, Qt et PyInstaller dans le Python du runner
         run: python -m pip install -e ".[gui,package]"
+      - name: Vérifier Inno Setup préinstallé (Windows)
+        if: env.BUILD_PACKAGE == 'true' && runner.os == 'Windows'
+        run: python -c "from scripts.build_windows_installer import find_iscc; print(find_iscc())"
       - name: Vérifier les fichiers publiables et l'absence de pile Torch
         run: |
           python tests/tools/check_repository.py
@@ -90,6 +93,20 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
+      - name: Construire, installer et désinstaller la préversion Windows
+        if: env.BUILD_PACKAGE == 'true' && runner.os == 'Windows'
+        env:
+          QT_QPA_PLATFORM: windows
+        run: python scripts/build_windows_installer.py
+      - name: Installateur Windows — EXE et empreinte après qualification
+        if: env.BUILD_PACKAGE == 'true' && success() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: transcrimoi-installer-windows-x86_64
+          path: dist/windows-installer/*
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
       - name: Paquets Linux/macOS — archives préservant les liens et permissions
         if: env.BUILD_PACKAGE == 'true' && success() && runner.os != 'Windows'
         uses: actions/upload-artifact@v4
@@ -112,5 +129,13 @@ jobs:
             build/unified-desktop/self-test/gui/report.json
             build/unified-desktop/self-test/cli/report.json
             build/unified-desktop/self-test/api/report.json
+            build/windows-installer/report.json
+            build/windows-installer/*.log
+            build/windows-installer/installed-check/report.json
+            build/windows-installer/installed-check/*.log
+            build/windows-installer/installed-check/gui/*.png
+            build/windows-installer/installed-check/gui/report.json
+            build/windows-installer/installed-check/cli/report.json
+            build/windows-installer/installed-check/api/report.json
           if-no-files-found: ignore
           retention-days: 7

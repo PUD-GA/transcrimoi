@@ -29,7 +29,9 @@ Le workflow **Unified preview** construit et teste les trois systèmes sur cette
 branche, avec des droits en lecture seule sur le dépôt : il ne crée ni tag ni
 release. Les rapports de test sont dans des artefacts séparés.
 
-- Artefact `transcrimoi-unified-windows-x86_64` : ZIP Actions contenant directement
+- Artefact `transcrimoi-installer-windows-x86_64` : extraire le ZIP Actions puis
+  lancer le fichier `*-setup.exe`. Installation Windows décrite ci-dessous.
+- Artefact `transcrimoi-unified-windows-x86_64` : variante portable, ZIP Actions contenant directement
   l’application. Extraire entièrement dans un **nouveau dossier vide**, puis ouvrir
   `Transcrimoi.exe`. Ne pas déplacer seulement les exécutables.
 - Artefacts Linux/macOS : extraire l’enveloppe Actions puis l’archive `.tar.gz` ou
@@ -38,6 +40,35 @@ release. Les rapports de test sont dans des artefacts séparés.
 
 Les artefacts expirent après sept jours. La création d’une vraie release reste une
 décision ultérieure, après tests Windows/macOS et vérifications de distribution.
+
+## Installer sous Windows
+
+L’installateur expérimental est fabriqué avec [Inno Setup](https://jrsoftware.org/isinfo.php),
+à partir du même paquet GUI + CLI déjà testé. Sa qualification d’installation et de
+désinstallation doit réussir dans Actions avant publication de cet artefact.
+
+- Installation **pour l’utilisateur courant, sans élévation**, par défaut dans
+  `%LOCALAPPDATA%\Programs\Transcrimoi Experimental`.
+- Entrée **Transcrimoi (expérimental)** dans les applications installées, avec
+  version, éditeur et désinstalleur ; identité séparée d’une future installation stable.
+- Assistant en français, raccourci du menu Démarrer et raccourci bureau facultatif.
+- GUI, CLI, modèles et FFmpeg installés ensemble, sans téléchargement supplémentaire.
+
+Fermer Transcrimoi et ses traitements CLI avant installation ou désinstallation.
+Les médias, exports et dossiers de travail doivent rester hors du dossier du programme.
+La désinstallation retire les fichiers installés et raccourcis, pas les caches et
+travaux utilisateur ; aucun effacement récursif d’AppData n’est configuré. Les
+migrations et mises à jour vers de futures versions restent à qualifier.
+
+La CLI installée peut être interrogée dans PowerShell :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Transcrimoi Experimental\transcrimoi-cli.exe" api --protocol-version 1 capabilities
+```
+
+L’installateur n’est **pas signé pour distribution**. Son entrée dans Windows et le
+champ éditeur ne valent pas une signature de confiance et n’évitent pas les alertes
+SmartScreen/antivirus. Il ne modifie pas les protections du poste.
 
 ## Utiliser l’API sans Python
 
@@ -90,6 +121,24 @@ sans resigner les binaires déjà empreintés ; ce n’est pas une signature d�
 ni une notarisation. Les signatures/manifestes devront être réactualisés pour une
 future signature de distribution.
 
-Les rapports sont sous `build/unified-desktop/self-test/`, pas dans le ZIP destiné
+### Construire l’installateur Windows
+
+Après le paquet unifié, la CI Windows utilise Inno Setup 6.3+ déjà présent sur
+`windows-2022` (ou `--iscc` pour préciser le compilateur), sans second venv :
+
+```powershell
+python scripts/build_windows_installer.py
+```
+
+Le script vérifie le rapport du paquet et les empreintes, compile le fichier dans
+`dist/windows-installer/`, puis l’installe silencieusement dans un chemin Unicode
+sur le compte CI propre. Il contrôle l’entrée HKCU de désinstallation et les
+raccourcis, rejoue les diagnostics GUI/CLI/API depuis les fichiers installés, puis
+désinstalle et vérifie la conservation d’exports et fichiers utilisateur. Le contrôle
+refuse une installation expérimentale préexistante ; ne pas le lancer sur son
+installation personnelle. Rapports : `build/windows-installer/`, hors de l’artefact
+installateur. Le SHA-256 est produit seulement après réussite de ces vérifications.
+
+Les rapports du paquet portable sont sous `build/unified-desktop/self-test/`, pas dans le ZIP destiné
 à l’utilisateur. Le fait qu’un build et ses tests passent ne garantit pas l’absence
 d’alertes antivirus ou de restrictions sur un poste administré.

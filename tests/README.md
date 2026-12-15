@@ -123,6 +123,18 @@ TRANSCRIMOI_TEST_ENGINE_MODELS=1 python tests/tools/run_unit_tests.py \
   --engine-build build/unified-engine/engine-build.json
 ```
 
+### Installateur Windows expérimental
+
+`tests/test_windows_installer.py` vérifie sans exécuter d’installateur les garde-fous,
+la sélection du paquet déjà testé, les empreintes, les paramètres Inno Setup et
+l’interdiction d’effacer une installation personnelle pendant le diagnostic.
+
+Après compilation sur le runner Windows, `scripts/check_windows_installer.py`
+exerce réellement installation par utilisateur, registre des applications installées,
+raccourcis, GUI/CLI/API installées et désinstallation en préservant les données.
+Ces tests réels ne sont pas exécutables sous Linux. Les diagnostics sont séparés
+du fichier Setup ; voir les [instructions Windows](../docs/paquets-unifies.md#installer-sous-windows).
+
 ## Vérifier les fichiers avant GitHub
 
 ```bash

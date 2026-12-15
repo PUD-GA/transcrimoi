@@ -114,6 +114,8 @@ un launcher CLI/API et une seule copie du worker, de FFmpeg et des trois modèle
 Depuis Python, le moteur unifié est choisi avec `--engine-build` ; dans son paquet
 gelé expérimental, il est le défaut. Les caches vont dans l’espace utilisateur,
 jamais dans les ressources du paquet ; corpus et résultats locaux ne sont pas livrés.
+Sous Windows, Inno Setup emballe le paquet testé pour une installation par utilisateur,
+avec raccourcis et désinstallation, sans effacer ces données utilisateur.
 
 Voir les [tests](../tests/README.md), les [composants tiers](composants-tiers.md)
 et la [procédure de release](release.md). Un build réussi ne remplace ni les essais

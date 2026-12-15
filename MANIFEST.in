@@ -4,7 +4,7 @@ recursive-include icones *.png *.ico *.icns *.md
 recursive-include transcrimoi/assets *.png
 recursive-include docs *.md
 recursive-include .github/workflows *.yml
-recursive-include scripts *.py *.spec *.patch
+recursive-include scripts *.py *.spec *.patch *.iss
 recursive-include scripts/native *.cpp *.hpp CMakeLists.txt
 recursive-include examples *.mjs
 include tests/*.py tests/README.md

@@ -24,6 +24,11 @@ parakeet.cpp présent dans le correctif local de progression.
 
 PyInstaller est une dépendance **de construction**, pas d’inférence : GPL avec exception
 pour les bundles ; sa licence et celles de son bootloader sont à conserver/vérifier.
+L’installateur Windows expérimental est généré par [Inno Setup](https://jrsoftware.org/isinfo.php),
+sans modification de son moteur d’installation. Sa [licence](https://github.com/jrsoftware/issrc/blob/main/license.txt)
+autorise cet usage, y compris commercial, avec conservation des mentions d’origine
+et adresses présentes dans ses binaires ; la licence Apache du projet ne le remplace pas.
+
 Les binaires liés collectés automatiquement, notamment les dépendances FFmpeg, doivent
 faire l’objet d’un inventaire de licences et de sources avant distribution publique.
 

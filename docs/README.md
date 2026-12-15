@@ -27,7 +27,8 @@
 - [API CLI v1 et exemple SonalPi/Electron](api-cli.md)
   — contrat courant : progression, annulation et résultat JSON vérifiable.
 - [Paquets GUI + CLI/API](paquets-unifies.md)
-  — téléchargement, commandes et diagnostics des artefacts expérimentaux.
+  — téléchargement, [installation Windows](paquets-unifies.md#installer-sous-windows),
+  commandes et diagnostics des artefacts expérimentaux.
 
 La release publique n’est pas remplacée par ces travaux. Le fonctionnement interne
 et les règles de reprise sont décrits dans l’[architecture](architecture.md).
